@@ -273,8 +273,7 @@ impl SlashCommand {
     /// Whether this command can be run while a task is in progress.
     pub fn available_during_task(self) -> bool {
         match self {
-            SlashCommand::New
-            | SlashCommand::Delete
+            SlashCommand::Delete
             | SlashCommand::Fork
             | SlashCommand::Worktree
             | SlashCommand::Init
@@ -297,6 +296,7 @@ impl SlashCommand {
             | SlashCommand::MemoryUpdate => false,
             SlashCommand::Diff
             | SlashCommand::Archive
+            | SlashCommand::New
             | SlashCommand::Resume
             | SlashCommand::Model
             | SlashCommand::Presets
@@ -385,6 +385,7 @@ mod tests {
 
     #[test]
     fn certain_commands_are_available_during_task() {
+        assert!(SlashCommand::New.available_during_task());
         assert!(SlashCommand::Goal.available_during_task());
         assert!(SlashCommand::Ide.available_during_task());
         assert!(SlashCommand::Title.available_during_task());
