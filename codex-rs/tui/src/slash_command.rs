@@ -213,6 +213,7 @@ impl SlashCommand {
                 | SlashCommand::Archive
                 | SlashCommand::Dot
                 | SlashCommand::Agents
+                | SlashCommand::Resume
                 | SlashCommand::Export
                 | SlashCommand::Raw
                 | SlashCommand::Diff

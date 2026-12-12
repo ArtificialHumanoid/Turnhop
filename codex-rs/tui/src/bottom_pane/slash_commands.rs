@@ -359,6 +359,7 @@ mod tests {
                 SlashCommand::Ide,
                 SlashCommand::Rename,
                 SlashCommand::Archive,
+                SlashCommand::Resume,
                 SlashCommand::Agents,
                 SlashCommand::Dot,
                 SlashCommand::Copy,

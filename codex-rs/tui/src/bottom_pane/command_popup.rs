@@ -395,15 +395,26 @@ mod tests {
         );
         popup.on_composer_text_change("/".to_string());
         assert!(
-            !popup
+            popup
                 .filtered_items()
                 .contains(&CommandItem::Builtin(SlashCommand::Resume))
+        );
+        assert!(
+            !popup
+                .filtered_items()
+                .contains(&CommandItem::Builtin(SlashCommand::Fork))
         );
 
         popup.on_composer_text_change("/resu".to_string());
         assert_eq!(
+            popup.selected_item(),
+            Some(CommandItem::Builtin(SlashCommand::Resume))
+        );
+
+        popup.on_composer_text_change("/fork".to_string());
+        assert_eq!(
             popup.filtered_items(),
-            vec![CommandItem::Builtin(SlashCommand::Resume)]
+            vec![CommandItem::Builtin(SlashCommand::Fork)]
         );
         assert_eq!(popup.selected_item(), None);
 

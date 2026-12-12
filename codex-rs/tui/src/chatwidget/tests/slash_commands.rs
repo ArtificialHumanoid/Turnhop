@@ -3066,6 +3066,59 @@ async fn slash_resume_opens_picker_while_mcp_startup_is_running() {
 }
 
 #[tokio::test]
+async fn slash_resume_dispatches_immediately_while_a_turn_is_pending_or_running() {
+    for (pending_start, running) in [(true, false), (false, true), (true, true)] {
+        let (mut chat, mut rx, mut op_rx) = make_chatwidget_manual(/*model_override*/ None).await;
+        if running {
+            chat.on_task_started();
+        }
+        chat.input_queue.user_turn_pending_start = pending_start;
+
+        chat.bottom_pane
+            .set_composer_text("/resume".to_string(), Vec::new(), Vec::new());
+        chat.handle_key_event(KeyEvent::from(KeyCode::Enter));
+        assert_matches!(rx.try_recv(), Ok(AppEvent::FollowTranscript));
+        assert_matches!(rx.try_recv(), Ok(AppEvent::OpenResumePicker));
+        assert_matches!(rx.try_recv(), Err(TryRecvError::Empty));
+        assert!(chat.bottom_pane.composer_text().is_empty());
+        assert!(chat.bottom_pane.composer_text_elements().is_empty());
+
+        chat.bottom_pane.set_composer_text(
+            "/resume my-saved-thread".to_string(),
+            Vec::new(),
+            Vec::new(),
+        );
+        chat.handle_key_event(KeyEvent::from(KeyCode::Enter));
+        assert_matches!(rx.try_recv(), Ok(AppEvent::FollowTranscript));
+        assert_matches!(
+            rx.try_recv(),
+            Ok(AppEvent::ResumeSessionByIdOrName(name)) if name == "my-saved-thread"
+        );
+        assert_eq!(chat.input_queue.user_turn_pending_start, pending_start);
+        assert_eq!(chat.turn_lifecycle.agent_turn_running, running);
+        assert_matches!(rx.try_recv(), Err(TryRecvError::Empty));
+        assert!(chat.bottom_pane.composer_text().is_empty());
+        assert!(chat.bottom_pane.composer_text_elements().is_empty());
+        assert!(chat.input_queue.queued_user_messages.is_empty());
+        assert_matches!(op_rx.try_recv(), Err(TryRecvError::Empty));
+    }
+}
+
+#[tokio::test]
+async fn slash_resume_opens_picker_from_a_running_side_conversation() {
+    let (mut chat, mut rx, mut op_rx) = make_chatwidget_manual(/*model_override*/ None).await;
+    chat.set_side_conversation_active(/*active*/ true);
+    chat.on_task_started();
+
+    chat.bottom_pane
+        .set_composer_text("/resume".to_string(), Vec::new(), Vec::new());
+    chat.handle_key_event(KeyEvent::from(KeyCode::Enter));
+    assert_matches!(rx.try_recv(), Ok(AppEvent::FollowTranscript));
+    assert_matches!(rx.try_recv(), Ok(AppEvent::OpenResumePicker));
+    assert_matches!(op_rx.try_recv(), Err(TryRecvError::Empty));
+}
+
+#[tokio::test]
 async fn slash_import_opens_claude_code_import_picker() {
     let (mut chat, mut rx, _op_rx) = make_chatwidget_manual(/*model_override*/ None).await;
 

@@ -3369,6 +3369,186 @@ async fn resume_failure_keeps_command_center_available() {
     assert_eq!(render_bottom_popup(&app.chat_widget, /*width*/ 96), before);
 }
 
+async fn resume_test_sessions(
+    app: &mut App,
+    base_url: &str,
+) -> Result<(AppServerSession, [SessionTarget; 2])> {
+    use codex_model_provider_info::ModelProviderInfo;
+
+    trust_fixture_folders(app);
+    app.config.model = Some("gpt-5.2".into());
+    app.config.model_provider_id = "resume-test".into();
+    app.config.model_provider = ModelProviderInfo {
+        name: "Resume test".into(),
+        base_url: Some(format!("{base_url}/v1")),
+        request_max_retries: Some(0),
+        stream_max_retries: Some(0),
+        ..ModelProviderInfo::default()
+    };
+    app_test_support::MockResponsesConfig::new(base_url)
+        .with_model("gpt-5.2")
+        .with_model_provider("resume-test")
+        .with_provider_name("Resume test")
+        .with_extra_config("[tui]\nresume_cwd = \"current\"")
+        .write(app.config.codex_home.as_path())?;
+    let server = Box::pin(crate::start_embedded_app_server_for_picker(&app.config)).await?;
+    let saved_target = |timestamp: &str, name: &str| -> Result<SessionTarget> {
+        let id = app_test_support::create_fake_rollout(
+            app.config.codex_home.as_path(),
+            timestamp,
+            "2025-01-05T12:00:00Z",
+            name,
+            Some(&app.config.model_provider_id),
+            /*git_info*/ None,
+        )
+        .expect("saved rollout");
+        Ok(SessionTarget {
+            backend_id: server.backend_id(),
+            path: Some(app_test_support::rollout_path(
+                app.config.codex_home.as_path(),
+                timestamp,
+                &id,
+            )),
+            thread_id: ThreadId::from_string(&id)?,
+            cwd: None,
+            history_mode: None,
+        })
+    };
+    let targets = [
+        saved_target("2025-01-05T12-00-00", "First task")?,
+        saved_target("2025-01-05T13-00-00", "Second task")?,
+    ];
+    Ok((server, targets))
+}
+
+async fn wait_for_resume_test_turn(
+    server: &mut AppServerSession,
+    outgoing: ThreadId,
+    status: codex_app_server_protocol::TurnStatus,
+) -> Result<codex_app_server_protocol::Turn> {
+    tokio::time::timeout(Duration::from_secs(/*secs*/ 5), async {
+        loop {
+            let thread = server.thread_read(outgoing, /*include_turns*/ true).await?;
+            if let Some(turn) = thread.turns.into_iter().last()
+                && turn.status == status
+            {
+                break Ok::<_, color_eyre::eyre::Report>(turn);
+            }
+            tokio::task::yield_now().await;
+        }
+    })
+    .await?
+}
+
+#[tokio::test]
+async fn resume_before_turn_started_delivers_the_prompt_once_to_its_original_thread() -> Result<()>
+{
+    use codex_app_server_protocol::ThreadItemPayload;
+    use codex_app_server_protocol::TurnStatus;
+    use core_test_support::responses;
+    use core_test_support::streaming_sse::StreamingSseChunk;
+    use core_test_support::streaming_sse::start_streaming_sse_server;
+
+    let prompt = "Prompt submitted before switching";
+    let (release, gate) = tokio::sync::oneshot::channel();
+    let (model, _) = start_streaming_sse_server(vec![vec![StreamingSseChunk {
+        gate: Some(gate),
+        body: responses::sse(vec![responses::ev_completed("first-turn")]),
+    }]])
+    .await;
+    let (mut app, mut events, _ops) = Box::pin(make_test_app_with_channels()).await;
+    let (mut server, [first, second]) =
+        Box::pin(resume_test_sessions(&mut app, model.uri())).await?;
+    let mut tui = crate::tui::test_support::make_test_tui()?;
+    Box::pin(app.resume_target_session(&mut tui, &mut server, first.clone())).await?;
+
+    // Enter both commands before the event loop processes the first turn/start.
+    app.chat_widget.apply_external_edit(prompt.to_string());
+    app.chat_widget.handle_key_event(KeyCode::Enter.into());
+    assert!(app.chat_widget.is_user_turn_pending_or_running());
+    app.chat_widget
+        .apply_external_edit(format!("/resume {}", second.thread_id));
+    app.chat_widget.handle_key_event(KeyCode::Enter.into());
+    assert!(model.requests().await.is_empty());
+
+    let mut commands = std::iter::from_fn(|| events.try_recv().ok()).filter(|event| {
+        matches!(
+            event,
+            AppEvent::CodexOp(AppCommand::UserTurn { .. }) | AppEvent::ResumeSessionByIdOrName(_)
+        )
+    });
+    let submit = commands.next().expect("submission from the first thread");
+    let AppEvent::CodexOp(AppCommand::UserTurn {
+        client_user_message_id,
+        ..
+    }) = &submit
+    else {
+        panic!("turn/start must precede the resume command");
+    };
+    let client_id = client_user_message_id.clone();
+    let navigate = commands
+        .next()
+        .expect("resume command accepted before turn/started");
+    assert!(
+        matches!(&navigate, AppEvent::ResumeSessionByIdOrName(id) if id == &second.thread_id.to_string())
+    );
+    assert!(commands.next().is_none());
+    Box::pin(app.handle_event(&mut tui, &mut server, submit)).await?;
+    assert!(app.chat_widget.is_user_turn_pending_or_running());
+    // No turn/started notification has been delivered to the widget. Exercise the same
+    // FIFO ordering as the TUI when it handles navigation before the server notification.
+    Box::pin(app.handle_event(&mut tui, &mut server, navigate)).await?;
+    assert_eq!(app.active_thread_id(), Some(second.thread_id));
+    assert!(!app.chat_widget.is_user_turn_pending_or_running());
+    assert!(app.chat_widget.queued_user_message_texts().is_empty());
+
+    let running =
+        wait_for_resume_test_turn(&mut server, first.thread_id, TurnStatus::InProgress).await?;
+    release.send(()).expect("release original model response");
+    let completed =
+        wait_for_resume_test_turn(&mut server, first.thread_id, TurnStatus::Completed).await?;
+    assert_eq!(completed.id, running.id);
+    Box::pin(app.handle_event(
+        &mut tui,
+        &mut server,
+        AppEvent::ResumeSessionByIdOrName(first.thread_id.to_string()),
+    ))
+    .await?;
+    assert_eq!(app.active_thread_id(), Some(first.thread_id));
+    assert!(!app.chat_widget.is_user_turn_pending_or_running());
+    assert!(app.chat_widget.queued_user_message_texts().is_empty());
+    assert!(
+        !std::iter::from_fn(|| events.try_recv().ok())
+            .any(|event| matches!(event, AppEvent::CodexOp(AppCommand::UserTurn { .. })))
+    );
+    for (thread, expected_ids) in [
+        (first.thread_id, vec![Some(client_id)]),
+        (second.thread_id, vec![]),
+    ] {
+        let history = server.thread_read(thread, /*include_turns*/ true).await?;
+        let ids: Vec<_> = history
+            .turns
+            .into_iter()
+            .flat_map(|turn| turn.items)
+            .filter_map(|item| match item.payload {
+                ThreadItemPayload::UserMessage {
+                    client_id, content, ..
+                } if super::super::thread_title::user_message_text(&content).as_deref()
+                    == Some(prompt) =>
+                {
+                    Some(client_id)
+                }
+                _ => None,
+            })
+            .collect();
+        assert_eq!(ids, expected_ids);
+    }
+    assert_eq!(model.requests().await.len(), 1);
+    server.shutdown().await?;
+    model.shutdown().await;
+    Ok(())
+}
+
 #[tokio::test]
 async fn resume_round_trip_preserves_input_and_dispatches_idle_queue() -> Result<()> {
     check_resume_round_trip(ResumeRoundTrip::CompleteWhileAway).await
@@ -3397,29 +3577,9 @@ async fn check_resume_round_trip(round_trip: ResumeRoundTrip) -> Result<()> {
     use codex_app_server_protocol::TurnStartParams;
     use codex_app_server_protocol::TurnStartResponse;
     use codex_app_server_protocol::TurnStatus;
-    use codex_model_provider_info::ModelProviderInfo;
     use core_test_support::responses;
     use core_test_support::streaming_sse::StreamingSseChunk;
     use core_test_support::streaming_sse::start_streaming_sse_server;
-
-    async fn wait_for_turn_status(
-        server: &mut AppServerSession,
-        outgoing: ThreadId,
-        status: TurnStatus,
-    ) -> Result<codex_app_server_protocol::Turn> {
-        tokio::time::timeout(Duration::from_secs(/*secs*/ 5), async {
-            loop {
-                let thread = server.thread_read(outgoing, /*include_turns*/ true).await?;
-                if let Some(turn) = thread.turns.into_iter().last()
-                    && turn.status == status
-                {
-                    break Ok::<_, color_eyre::eyre::Report>(turn);
-                }
-                tokio::task::yield_now().await;
-            }
-        })
-        .await?
-    }
 
     let interrupted = round_trip == ResumeRoundTrip::BufferInterruption;
     let requests_before_return = if interrupted { 1 } else { 2 };
@@ -3447,50 +3607,8 @@ async fn check_resume_round_trip(round_trip: ResumeRoundTrip) -> Result<()> {
     ])
     .await;
     let (mut app, mut events, _ops) = Box::pin(make_test_app_with_channels()).await;
-    trust_fixture_folders(&mut app);
-    app.config.model = Some("gpt-5.2".into());
-    app.config.model_provider_id = "resume-test".into();
-    app.config.model_provider = ModelProviderInfo {
-        name: "Resume test".into(),
-        base_url: Some(format!("{}/v1", responses_server.uri())),
-        request_max_retries: Some(0),
-        stream_max_retries: Some(0),
-        ..ModelProviderInfo::default()
-    };
-    app_test_support::MockResponsesConfig::new(responses_server.uri())
-        .with_model("gpt-5.2")
-        .with_model_provider("resume-test")
-        .with_provider_name("Resume test")
-        .with_extra_config("[tui]\nresume_cwd = \"current\"")
-        .write(app.config.codex_home.as_path())?;
-    let mut server = Box::pin(crate::start_embedded_app_server_for_picker(&app.config)).await?;
-    let backend_id = server.backend_id();
-    let mut targets = Vec::new();
-    for (timestamp, name) in [
-        ("2025-01-05T12-00-00", "First task"),
-        ("2025-01-05T13-00-00", "Second task"),
-    ] {
-        let id = app_test_support::create_fake_rollout(
-            app.config.codex_home.as_path(),
-            timestamp,
-            "2025-01-05T12:00:00Z",
-            name,
-            Some(&app.config.model_provider_id),
-            /*git_info*/ None,
-        )
-        .expect("saved rollout");
-        targets.push(SessionTarget {
-            backend_id,
-            path: Some(app_test_support::rollout_path(
-                app.config.codex_home.as_path(),
-                timestamp,
-                &id,
-            )),
-            thread_id: ThreadId::from_string(&id)?,
-            cwd: None,
-            history_mode: None,
-        });
-    }
+    let (mut server, targets) =
+        Box::pin(resume_test_sessions(&mut app, responses_server.uri())).await?;
     let mut tui = crate::tui::test_support::make_test_tui()?;
     let mut expected_states = Vec::new();
     let mut release = Some(release);
@@ -3536,7 +3654,7 @@ async fn check_resume_round_trip(round_trip: ResumeRoundTrip) -> Result<()> {
                 release.take().unwrap().send(()).unwrap();
                 TurnStatus::Completed
             };
-            let turn = wait_for_turn_status(&mut server, outgoing, status).await?;
+            let turn = wait_for_resume_test_turn(&mut server, outgoing, status).await?;
             drop(release.take());
             // Route the real completion to A's receiver, leaving it buffered across the switch.
             app.enqueue_thread_notification(
@@ -3668,7 +3786,7 @@ async fn check_resume_round_trip(round_trip: ResumeRoundTrip) -> Result<()> {
         // A is unsubscribed now. Leave the completion out of the TUI event queue so
         // resuming must discover it from the server's thread history.
         release.send(()).unwrap();
-        wait_for_turn_status(&mut server, outgoing, TurnStatus::Completed).await?;
+        wait_for_resume_test_turn(&mut server, outgoing, TurnStatus::Completed).await?;
     }
     assert_eq!(
         responses_server.requests().await.len(),
