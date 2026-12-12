@@ -1,3 +1,5 @@
+// Modified by the Turnhop project from OpenAI Codex.
+
 use strum::IntoEnumIterator;
 use strum_macros::AsRefStr;
 use strum_macros::EnumIter;
@@ -215,6 +217,7 @@ impl SlashCommand {
                 | SlashCommand::Archive
                 | SlashCommand::Dot
                 | SlashCommand::Agents
+                | SlashCommand::Resume
                 | SlashCommand::Export
                 | SlashCommand::Raw
                 | SlashCommand::Diff
