@@ -1,4 +1,8 @@
+// Modified by the Turnhop project from OpenAI Codex.
+
 // Aggregates all former standalone integration tests as modules.
+#[cfg(unix)]
+mod concurrent_resume;
 #[cfg(unix)]
 mod daemon_compatibility;
 #[cfg(unix)]
