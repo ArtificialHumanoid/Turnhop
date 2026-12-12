@@ -2920,6 +2920,48 @@ async fn slash_clear_is_disabled_while_task_running() {
 }
 
 #[tokio::test]
+async fn slash_new_is_available_while_task_running() {
+    let (mut chat, mut rx, mut op_rx) = make_chatwidget_manual(/*model_override*/ None).await;
+    chat.bottom_pane.set_task_running(/*running*/ true);
+
+    chat.dispatch_command(SlashCommand::New);
+
+    assert_matches!(rx.try_recv(), Ok(AppEvent::NewSession { name: None }));
+    assert_matches!(rx.try_recv(), Err(TryRecvError::Empty));
+    assert_matches!(op_rx.try_recv(), Err(TryRecvError::Empty));
+}
+
+#[tokio::test]
+async fn slash_new_dispatches_immediately_while_a_turn_is_pending_or_running() {
+    for (pending_start, running) in [(true, false), (false, true), (true, true)] {
+        let (mut chat, mut rx, mut op_rx) = make_chatwidget_manual(/*model_override*/ None).await;
+        if running {
+            chat.on_task_started();
+        }
+        chat.input_queue.user_turn_pending_start = pending_start;
+
+        for (command, expected_name) in [("/new", None), ("/new   Other task", Some("Other task"))]
+        {
+            chat.bottom_pane
+                .set_composer_text(command.to_string(), Vec::new(), Vec::new());
+            chat.handle_key_event(KeyEvent::from(KeyCode::Enter));
+
+            assert_matches!(rx.try_recv(), Ok(AppEvent::FollowTranscript));
+            assert_matches!(
+                rx.try_recv(),
+                Ok(AppEvent::NewSession { name }) if name.as_deref() == expected_name
+            );
+            assert_matches!(rx.try_recv(), Err(TryRecvError::Empty));
+            assert_matches!(op_rx.try_recv(), Err(TryRecvError::Empty));
+            assert_eq!(chat.input_queue.user_turn_pending_start, pending_start);
+            assert_eq!(chat.turn_lifecycle.agent_turn_running, running);
+            assert!(chat.bottom_pane.composer_text().is_empty());
+            assert!(chat.input_queue.queued_user_messages.is_empty());
+        }
+    }
+}
+
+#[tokio::test]
 async fn slash_archive_cancellation_keeps_task_running() {
     let (mut chat, mut rx, mut op_rx) = make_chatwidget_manual(/*model_override*/ None).await;
     chat.bottom_pane.set_task_running(/*running*/ true);

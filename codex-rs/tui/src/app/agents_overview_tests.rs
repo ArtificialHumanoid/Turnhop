@@ -3443,6 +3443,20 @@ async fn wait_for_resume_test_turn(
 #[tokio::test]
 async fn resume_before_turn_started_delivers_the_prompt_once_to_its_original_thread() -> Result<()>
 {
+    check_navigation_before_turn_started(PendingNavigation::Resume).await
+}
+
+#[tokio::test]
+async fn new_before_turn_started_delivers_the_prompt_once_to_its_original_thread() -> Result<()> {
+    check_navigation_before_turn_started(PendingNavigation::New).await
+}
+
+enum PendingNavigation {
+    Resume,
+    New,
+}
+
+async fn check_navigation_before_turn_started(navigation: PendingNavigation) -> Result<()> {
     use codex_app_server_protocol::ThreadItemPayload;
     use codex_app_server_protocol::TurnStatus;
     use core_test_support::responses;
@@ -3459,22 +3473,32 @@ async fn resume_before_turn_started_delivers_the_prompt_once_to_its_original_thr
     let (mut app, mut events, _ops) = Box::pin(make_test_app_with_channels()).await;
     let (mut server, [first, second]) =
         Box::pin(resume_test_sessions(&mut app, model.uri())).await?;
+    // Startup binds the displayed backend before any thread can be parked.
+    app.app_server_backend_id = Some(server.backend_id());
     let mut tui = crate::tui::test_support::make_test_tui()?;
     Box::pin(app.resume_target_session(&mut tui, &mut server, first.clone())).await?;
+    while let Ok(event) = events.try_recv() {
+        Box::pin(app.handle_event(&mut tui, &mut server, event)).await?;
+    }
 
     // Enter both commands before the event loop processes the first turn/start.
     app.chat_widget.apply_external_edit(prompt.to_string());
     app.chat_widget.handle_key_event(KeyCode::Enter.into());
     assert!(app.chat_widget.is_user_turn_pending_or_running());
-    app.chat_widget
-        .apply_external_edit(format!("/resume {}", second.thread_id));
+    let command = match navigation {
+        PendingNavigation::Resume => format!("/resume {}", second.thread_id),
+        PendingNavigation::New => "/new".to_string(),
+    };
+    app.chat_widget.apply_external_edit(command);
     app.chat_widget.handle_key_event(KeyCode::Enter.into());
     assert!(model.requests().await.is_empty());
 
     let mut commands = std::iter::from_fn(|| events.try_recv().ok()).filter(|event| {
         matches!(
             event,
-            AppEvent::CodexOp(AppCommand::UserTurn { .. }) | AppEvent::ResumeSessionByIdOrName(_)
+            AppEvent::CodexOp(AppCommand::UserTurn { .. })
+                | AppEvent::ResumeSessionByIdOrName(_)
+                | AppEvent::NewSession { .. }
         )
     });
     let submit = commands.next().expect("submission from the first thread");
@@ -3483,22 +3507,41 @@ async fn resume_before_turn_started_delivers_the_prompt_once_to_its_original_thr
         ..
     }) = &submit
     else {
-        panic!("turn/start must precede the resume command");
+        panic!("turn/start must precede navigation");
     };
     let client_id = client_user_message_id.clone();
     let navigate = commands
         .next()
-        .expect("resume command accepted before turn/started");
-    assert!(
-        matches!(&navigate, AppEvent::ResumeSessionByIdOrName(id) if id == &second.thread_id.to_string())
-    );
+        .expect("navigation accepted before turn/started");
+    match navigation {
+        PendingNavigation::Resume => assert!(
+            matches!(&navigate, AppEvent::ResumeSessionByIdOrName(id) if id == &second.thread_id.to_string())
+        ),
+        PendingNavigation::New => assert!(matches!(&navigate, AppEvent::NewSession { name: None })),
+    }
     assert!(commands.next().is_none());
     Box::pin(app.handle_event(&mut tui, &mut server, submit)).await?;
     assert!(app.chat_widget.is_user_turn_pending_or_running());
     // No turn/started notification has been delivered to the widget. Exercise the same
     // FIFO ordering as the TUI when it handles navigation before the server notification.
+    tui.pause_events();
     Box::pin(app.handle_event(&mut tui, &mut server, navigate)).await?;
-    assert_eq!(app.active_thread_id(), Some(second.thread_id));
+    let destination = app.active_thread_id().expect("active destination");
+    match navigation {
+        PendingNavigation::Resume => assert_eq!(destination, second.thread_id),
+        PendingNavigation::New => {
+            assert_ne!(destination, first.thread_id);
+            assert_ne!(destination, second.thread_id);
+            assert!(app.threads.thread_event_channels.contains_key(&destination));
+            // A fresh thread has no turn history until its first submission.
+            let fresh = server
+                .thread_read(destination, /*include_turns*/ false)
+                .await?;
+            assert!(fresh.preview.is_empty());
+        }
+    }
+    let source = server.backend_id().thread(first.thread_id);
+    assert!(app.threads.parked_stores.contains_key(&source));
     assert!(!app.chat_widget.is_user_turn_pending_or_running());
     assert!(app.chat_widget.queued_user_message_texts().is_empty());
 
@@ -3508,6 +3551,33 @@ async fn resume_before_turn_started_delivers_the_prompt_once_to_its_original_thr
     let completed =
         wait_for_resume_test_turn(&mut server, first.thread_id, TurnStatus::Completed).await?;
     assert_eq!(completed.id, running.id);
+    // Deliver the delayed notifications while the destination is still displayed.
+    tokio::time::timeout(Duration::from_secs(/*secs*/ 5), async {
+        let mut started = false;
+        loop {
+            let event = server.next_event().await.expect("turn notification");
+            let mut finished = false;
+            if let AppServerEvent::ServerNotification(notification) = &event.event {
+                match notification.as_ref() {
+                    ServerNotification::TurnStarted(start) if start.turn.id == running.id => {
+                        started = true;
+                    }
+                    ServerNotification::TurnCompleted(end) if end.turn.id == running.id => {
+                        finished = true;
+                    }
+                    _ => {}
+                }
+            }
+            Box::pin(app.handle_backend_event(&server, event)).await;
+            if finished {
+                assert!(started);
+                break;
+            }
+        }
+    })
+    .await?;
+    assert_eq!(app.active_thread_id(), Some(destination));
+    assert!(!app.chat_widget.is_user_turn_pending_or_running());
     Box::pin(app.handle_event(
         &mut tui,
         &mut server,
@@ -3521,10 +3591,11 @@ async fn resume_before_turn_started_delivers_the_prompt_once_to_its_original_thr
         !std::iter::from_fn(|| events.try_recv().ok())
             .any(|event| matches!(event, AppEvent::CodexOp(AppCommand::UserTurn { .. })))
     );
-    for (thread, expected_ids) in [
-        (first.thread_id, vec![Some(client_id)]),
-        (second.thread_id, vec![]),
-    ] {
+    let mut expected = vec![(first.thread_id, vec![Some(client_id)])];
+    if matches!(navigation, PendingNavigation::Resume) {
+        expected.push((destination, vec![]));
+    }
+    for (thread, expected_ids) in expected {
         let history = server.thread_read(thread, /*include_turns*/ true).await?;
         let ids: Vec<_> = history
             .turns
