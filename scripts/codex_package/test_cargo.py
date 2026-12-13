@@ -4,6 +4,7 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -14,6 +15,31 @@ from codex_package.targets import TARGET_SPECS
 
 
 class SourceBinariesForTargetTest(unittest.TestCase):
+    def test_threadline_collects_the_shared_codex_target_before_renaming(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            entrypoint = touch_file(root / "codex")
+            helper = touch_file(root / "helper")
+            with (
+                patch("codex_package.cargo.cargo_profile_output_dir", return_value=root),
+                patch("codex_package.cargo.resolve_codex_v8_cargo_env", return_value={}),
+                patch("codex_package.cargo.subprocess.run") as cargo,
+            ):
+                outputs = build_source_binaries(
+                    TARGET_SPECS["x86_64-unknown-linux-gnu"],
+                    PACKAGE_VARIANTS["threadline"],
+                    cargo="cargo",
+                    profile="release",
+                    entrypoint_bin=None,
+                    code_mode_host_bin=helper,
+                    exec_server_bin=helper,
+                    bwrap_bin=helper,
+                    codex_command_runner_bin=None,
+                    codex_windows_sandbox_setup_bin=None,
+                )
+            self.assertEqual(cargo.call_args.args[0][-2:], ["--bin", "codex"])
+            self.assertEqual(outputs.entrypoint_bin, entrypoint)
+
     def test_macos_package_with_prebuilt_entrypoint_builds_nothing(self) -> None:
         self.assertEqual(
             source_binaries_for_target(

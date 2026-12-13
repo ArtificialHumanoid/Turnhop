@@ -540,7 +540,9 @@ impl PtyCodex {
             .context("start Codex in focus-test pseudo-terminal")?;
 
         Ok(Self {
-            threadline: codex.file_stem().is_some_and(|name| name == "threadline"),
+            threadline: Path::new(command.get_program())
+                .file_stem()
+                .is_some_and(|name| name == "threadline"),
             master,
             slave,
             child,

@@ -8,17 +8,28 @@ use codex_utils_cli::collect_config_overrides;
 use std::ffi::OsString;
 
 pub(super) fn cli_command() -> clap::Command {
+    command_for_package(codex_tui::threadline_version())
+}
+
+fn command_for_package(threadline_version: Option<&'static str>) -> clap::Command {
     let cli = MultitoolCli::command();
-    let Some(version) = codex_tui::threadline_version() else {
+    let Some(version) = threadline_version else {
         return cli;
     };
     cli.name("threadline")
         .bin_name("threadline")
         .version(version)
         .about("Threadline, an independent terminal client based on Codex")
-        .long_about("Threadline, an independent terminal client based on Codex. Use /resume or /new while a turn continues in the background.")
-        .override_usage("threadline [OPTIONS] [PROMPT]\n       threadline [OPTIONS] <COMMAND> [ARGS]")
-        .mut_subcommand("update", |cmd| cmd.about("Show manual Threadline update instructions"))
+        .long_about(
+            "Threadline, an independent terminal client based on Codex. \
+             Use /resume or /new while a turn continues in the background.",
+        )
+        .override_usage(
+            "threadline [OPTIONS] [PROMPT]\n       threadline [OPTIONS] <COMMAND> [ARGS]",
+        )
+        .mut_subcommand("update", |cmd| {
+            cmd.about("Show manual Threadline update instructions")
+        })
 }
 
 pub(super) fn try_parse_from(

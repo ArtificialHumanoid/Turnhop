@@ -1,9 +1,26 @@
 //! Regression coverage for overrides split across CLI command boundaries.
 
+use super::command_for_package;
 use super::try_parse_from;
 use crate::Subcommand;
 use crate::mcp_cmd::McpSubcommand;
 use pretty_assertions::assert_eq;
+
+#[test]
+fn threadline_identifies_its_own_package_and_update_path() {
+    let mut cli = command_for_package(Some("0.177.4-threadline.1"));
+    assert_eq!(cli.get_bin_name(), Some("threadline"));
+    assert_eq!(
+        cli.render_version().trim(),
+        "threadline 0.177.4-threadline.1"
+    );
+    let help = cli.render_long_help().to_string();
+    assert!(help.contains("threadline [OPTIONS]"));
+    assert!(help.contains("manual Threadline update instructions"));
+    let stock = command_for_package(None);
+    assert_eq!(stock.get_bin_name(), Some("codex"));
+    assert_eq!(stock.get_version(), Some(env!("CARGO_PKG_VERSION")));
+}
 
 #[test]
 fn retired_command_names_require_an_explicit_root_prompt() {
