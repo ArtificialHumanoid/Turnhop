@@ -16,9 +16,11 @@ Leave any existing `codex` executable and symlink in place.
 Threadline uses the same local configuration, credentials and session
 history as Codex in `CODEX_HOME` (normally `~/.codex`). Changes to shared
 settings and chats are visible to both clients. To try it separately,
-set `CODEX_HOME` to an existing empty directory for that launch. The local
-TUI runs its own embedded app server. Use `--remote` to select a server
-explicitly.
+set `CODEX_HOME` to an existing empty directory for that launch. Threadline
+can reuse a running local Codex server, including its provider settings.
+If none is available it runs an embedded server. It leaves daemon startup
+and restart to Codex. Use `--no-daemon` to force the embedded server or
+`--remote` to select a server explicitly.
 
 ## Working across conversations
 

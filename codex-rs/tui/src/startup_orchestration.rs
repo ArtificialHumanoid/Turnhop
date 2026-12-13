@@ -51,10 +51,6 @@ pub(super) async fn run_main_inner(
             "--include-non-interactive is not supported with --cloud",
         ));
     }
-    // An independent package must not install or replace a shared Codex daemon.
-    if crate::threadline_version().is_some() && explicit_remote_endpoint.is_none() {
-        cli.no_daemon = true;
-    }
     if cli.no_daemon && explicit_remote_endpoint.is_some() {
         return Err(std::io::Error::other(
             "--no-daemon cannot be used with --remote.",
@@ -665,6 +661,7 @@ pub(super) async fn run_main_inner(
         None
     };
     let auto_start_daemon = cfg!(any(unix, windows))
+        && daemon_startup::can_manage_local_daemon()
         && (cli.agents_overview || config.features.enabled(Feature::DaemonAutoStart))
         && implicit_connection
         && !cli.no_daemon

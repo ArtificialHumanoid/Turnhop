@@ -1,6 +1,7 @@
 #![cfg(test)]
 
 use super::*;
+use clap::CommandFactory;
 use clap::error::ErrorKind;
 use pretty_assertions::assert_eq;
 

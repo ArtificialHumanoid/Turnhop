@@ -48,7 +48,10 @@ pub(super) async fn check(
     if !(io::stdin().is_terminal() && io::stdout().is_terminal()) {
         return Err(io::Error::other(issue));
     }
-    if !managed_daemon && issue.restart_features.is_some() {
+    if daemon_startup::can_manage_local_daemon()
+        && !managed_daemon
+        && issue.restart_features.is_some()
+    {
         managed_daemon = startup
             .run_until(codex_app_server_daemon::run(
                 codex_app_server_daemon::LifecycleCommand::Version,
@@ -188,7 +191,11 @@ fn recovery_view(
                     dismiss_on_select: true,
                     require_explicit_confirmation: true,
                     is_disabled: !can_restart,
-                    disabled_reason: if !managed_daemon {
+                    disabled_reason: if !daemon_startup::can_manage_local_daemon() {
+                        Some(
+                            "Manage this server with the Codex client that started it.".to_string(),
+                        )
+                    } else if !managed_daemon {
                         Some("This server is not managed by Codex.".to_string())
                     } else if issue.restart_features.is_none() {
                         Some("Restart cannot resolve this compatibility check.".to_string())
