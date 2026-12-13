@@ -64,7 +64,7 @@ fn startup_finishes_when_launcher_restores_blocking_input() -> Result<()> {
         return Err(std::io::Error::last_os_error().into());
     }
     terminal.write_input(b"\x1b[1;1R")?;
-    while !terminal.screen_contains("OpenAI Codex") {
+    while !terminal.screen_contains(terminal.session_title()) {
         terminal.ensure_running()?;
         ensure!(Instant::now() < deadline, "startup hung on blocking input");
         terminal.read_output(Duration::from_millis(/*millis*/ 50))?;
@@ -307,17 +307,17 @@ fn default_owned_screen_entry_paints_before_sync_ends_and_exit_clears_inline_dra
     first_frame.process(&terminal.output[..end]);
     let first_contents = first_frame.screen().contents();
     ensure!(
-        first_contents.contains("OpenAI Codex")
-            && first_contents.contains("Ask Codex to do anything"),
+        first_contents.contains(terminal.session_title())
+            && first_contents.contains(terminal.composer_prompt()),
         "owned-screen synchronization ended before its first complete loading frame:\n{first_contents}"
     );
     let composer_row = first_contents
         .lines()
-        .position(|line| line.contains("Ask Codex to do anything"))
+        .position(|line| line.contains(terminal.composer_prompt()))
         .context("missing composer in first owned-screen frame")?;
     assert_eq!(
         (
-            first_contents.matches("Ask Codex to do anything").count(),
+            first_contents.matches(terminal.composer_prompt()).count(),
             first_frame.screen().cursor_position(),
             first_frame.screen().hide_cursor(),
         ),
@@ -383,7 +383,7 @@ fn check_exit_reports(terminal: &mut PtyCodex, query: &[u8], reply: &[u8]) -> Re
     ensure!(
         !terminal
             .screen_contents()
-            .contains("Ask Codex to do anything"),
+            .contains(terminal.composer_prompt()),
         "owned-screen exit left the inline composer visible"
     );
     Ok(())
@@ -416,6 +416,7 @@ fn fullscreen_transcript_can_opt_out_to_terminal_scrollback() -> Result<()> {
 }
 
 pub(super) struct PtyCodex {
+    threadline: bool,
     master: File,
     slave: File,
     child: Child,
@@ -539,6 +540,7 @@ impl PtyCodex {
             .context("start Codex in focus-test pseudo-terminal")?;
 
         Ok(Self {
+            threadline: codex.file_stem().is_some_and(|name| name == "threadline"),
             master,
             slave,
             child,
@@ -554,13 +556,33 @@ impl PtyCodex {
         })
     }
 
+    fn session_title(&self) -> &'static str {
+        if self.threadline {
+            "Threadline"
+        } else {
+            "OpenAI Codex"
+        }
+    }
+
+    fn composer_prompt(&self) -> &'static str {
+        if self.threadline {
+            "Ask Threadline to do anything"
+        } else {
+            "Ask Codex to do anything"
+        }
+    }
+
+    pub(super) fn wait_for_session_title(&mut self) -> Result<()> {
+        self.wait_for_screen(self.session_title())
+    }
+
     pub(super) fn wait_for_startup(&mut self) -> Result<()> {
         let deadline = Instant::now() + STARTUP_TIMEOUT;
         while Instant::now() < deadline {
             self.read_output(Duration::from_millis(/*millis*/ 50))?;
             self.answer_startup_queries()?;
 
-            if self.palette_answered && self.screen_contains("OpenAI Codex") {
+            if self.palette_answered && self.screen_contains(self.session_title()) {
                 return Ok(());
             }
 

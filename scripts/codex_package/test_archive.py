@@ -2,12 +2,28 @@
 
 from pathlib import Path
 import sys
+import tarfile
 import tempfile
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from codex_package.archive import resolve_zstd_command
+from codex_package.archive import write_archive
+
+
+class TarArchiveTest(unittest.TestCase):
+    def test_tar_omits_build_machine_ownership(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            package = Path(temp_dir) / "package"
+            package.mkdir()
+            (package / "NOTICE").write_text("Credits", encoding="utf-8")
+            output = package.with_suffix(".tar.gz")
+            write_archive(package, output, force=False)
+            with tarfile.open(output) as archive:
+                entry = archive.getmember("NOTICE")
+                self.assertEqual((entry.uid, entry.gid), (0, 0))
+                self.assertEqual((entry.uname, entry.gname), ("", ""))
 
 
 class ResolveZstdCommandTest(unittest.TestCase):

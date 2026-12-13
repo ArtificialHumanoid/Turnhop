@@ -24,6 +24,34 @@ from codex_package.targets import default_target
 
 
 class PackageLayoutTest(unittest.TestCase):
+    def test_threadline_package_keeps_codex_out_of_the_install_path(self) -> None:
+        variant = PACKAGE_VARIANTS["threadline"]
+        spec = TARGET_SPECS["x86_64-unknown-linux-gnu"]
+        self.assertEqual(variant.cargo_bin, "codex")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            package = root / "package"
+            package.mkdir()
+            source = touch_executable(root / "codex")
+            inputs = PackageInputs(source, source, source, source, source, None, None)
+            build_package_dir(package, "0.177.4-threadline.1", variant, spec, inputs)
+            validate_package_dir(package, variant, spec)
+            metadata = json.loads((package / "codex-package.json").read_text())
+            self.assertEqual(metadata["variant"], "threadline")
+            self.assertEqual(metadata["entrypoint"], "bin/threadline")
+            self.assertEqual(metadata["version"], "0.177.4-threadline.1")
+            self.assertTrue((package / "bin/threadline").is_file())
+            self.assertFalse((package / "bin/codex").exists())
+            for name in ("LICENSE", "NOTICE", "README.md"):
+                self.assertTrue((package / name).read_text().strip())
+            (package / "bin/codex").touch()
+            with self.assertRaisesRegex(RuntimeError, "Unexpected stock executable"):
+                validate_package_dir(package, variant, spec)
+            (package / "bin/codex").unlink()
+            (package / "NOTICE").unlink()
+            with self.assertRaisesRegex(RuntimeError, "NOTICE"):
+                validate_package_dir(package, variant, spec)
+
     @unittest.skipIf(sys.platform == "win32", "MSVC symbols are separate PDB files")
     def test_strip_policy_preserves_inputs_and_runs_packaged_executables(self) -> None:
         with tempfile.TemporaryDirectory() as temp:

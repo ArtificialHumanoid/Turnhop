@@ -5,12 +5,19 @@ import shutil
 import stat
 from pathlib import Path
 
+from .targets import PACKAGE_VARIANTS
+from .targets import REPO_ROOT
 from .targets import PackageInputs
 from .targets import PackageVariant
 from .targets import TargetSpec
 
 
 LAYOUT_VERSION = 1
+THREADLINE_FILES = {
+    "LICENSE": REPO_ROOT / "LICENSE",
+    "NOTICE": REPO_ROOT / "NOTICE",
+    "README.md": REPO_ROOT / "docs/threadline.md",
+}
 
 
 def prepare_package_dir(package_dir: Path, *, force: bool) -> None:
@@ -43,6 +50,10 @@ def build_package_dir(
     bin_dir.mkdir()
     resources_dir.mkdir()
     path_dir.mkdir()
+
+    if variant.name == "threadline":
+        for name, source in THREADLINE_FILES.items():
+            shutil.copyfile(source, package_dir / name)
 
     entrypoint_name = variant.entrypoint_name(spec)
     copy_executable(
@@ -137,6 +148,12 @@ def validate_package_dir(
         Path("codex-path") / spec.rg_name,
     ]
     executable_files = list(required_files)
+
+    if variant.name == "threadline":
+        required_files.extend(Path(name) for name in THREADLINE_FILES)
+        stock = Path("bin") / PACKAGE_VARIANTS["codex"].entrypoint_name(spec)
+        if (package_dir / stock).exists() or (package_dir / stock).is_symlink():
+            raise RuntimeError(f"Unexpected stock executable in Threadline package: {stock}")
 
     if spec.is_linux:
         required_files.append(Path("codex-resources") / "bwrap")

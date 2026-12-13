@@ -59,6 +59,11 @@ def archive_format_for_path(path: Path) -> str:
 
 
 def write_tar_archive(package_dir: Path, archive_path: Path, *, mode: str) -> None:
+    def omit_local_owner(entry: tarfile.TarInfo) -> tarfile.TarInfo:
+        entry.uid = entry.gid = 0
+        entry.uname = entry.gname = ""
+        return entry
+
     options = {"compresslevel": 6} if mode == "w:gz" else {}
     with tarfile.open(archive_path, mode, **options) as archive:
         for path in package_entries(package_dir):
@@ -66,6 +71,7 @@ def write_tar_archive(package_dir: Path, archive_path: Path, *, mode: str) -> No
                 path,
                 arcname=path.relative_to(package_dir),
                 recursive=False,
+                filter=omit_local_owner,
             )
 
 

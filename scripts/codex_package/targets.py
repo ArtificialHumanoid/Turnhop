@@ -53,6 +53,11 @@ class PackageInputs:
 
 
 PACKAGE_VARIANTS: dict[str, PackageVariant] = {
+    "threadline": PackageVariant(
+        name="threadline",
+        cargo_bin="codex",
+        executable_stem="threadline",
+    ),
     "codex": PackageVariant(
         name="codex",
         cargo_bin="codex",

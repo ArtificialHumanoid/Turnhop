@@ -45,7 +45,12 @@ def parse_package_version(value: str) -> str:
 
 
 def parse_args() -> argparse.Namespace:
-    return create_parser().parse_args()
+    args = create_parser().parse_args()
+    if args.package_version is None:
+        args.package_version = read_workspace_version()
+        if args.variant == "threadline":
+            args.package_version += "-threadline.1"
+    return args
 
 
 def create_parser() -> argparse.ArgumentParser:
@@ -71,8 +76,7 @@ def create_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--package-version",
         type=parse_package_version,
-        default=read_workspace_version(),
-        help="Semantic version to record in codex-package.json.",
+        help="Package version. Defaults to the workspace version with a -threadline.1 suffix for Threadline.",
     )
     parser.add_argument(
         "--package-dir",

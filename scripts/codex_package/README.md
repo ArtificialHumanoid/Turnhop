@@ -42,9 +42,19 @@ artifacts; pass a GNU Linux target explicitly for native glibc local builds. If
 prints its path after the package is built.
 
 The `--variant` flag selects the package entrypoint. Supported variants are
-`codex` and `codex-app-server`. The `--package-version` flag sets the version in
-`codex-package.json`; it defaults to `[workspace.package].version` in
-`codex-rs/Cargo.toml`.
+`codex`, `codex-app-server` and `threadline`. The `--package-version` flag sets
+the version in `codex-package.json`. Both Codex variants default to
+`[workspace.package].version` in `codex-rs/Cargo.toml`.
+
+### Threadline
+
+Use `--variant threadline` for the independent [Threadline package](../../docs/threadline.md).
+It builds the same Cargo target as Codex and stages it as `bin/threadline`.
+Use the client and helpers built from the same revision of this fork.
+The package version defaults to the workspace version with a
+`-threadline.1` suffix. Pass `--package-version` for subsequent releases.
+The archive includes the user guide, LICENSE and NOTICE. Check the extracted
+entrypoint's version, help and completion output before distribution.
 
 ## Source-built artifacts
 
