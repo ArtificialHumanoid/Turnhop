@@ -13,11 +13,40 @@ from .targets import TargetSpec
 
 
 LAYOUT_VERSION = 1
-THREADLINE_FILES = {
+TURNHOP_FILES = {
     "LICENSE": REPO_ROOT / "LICENSE",
     "NOTICE": REPO_ROOT / "NOTICE",
-    "README.md": REPO_ROOT / "docs/threadline.md",
+    "README.md": REPO_ROOT / "docs/turnhop.md",
 }
+
+
+def turnhop_npm_manifest(
+    variant: PackageVariant, spec: TargetSpec, version: str
+) -> dict[str, object] | None:
+    # The preview ships native binaries directly. Only advertise the target
+    # qualified for npm, and expose the client alone on the user's PATH.
+    if variant.name != "turnhop" or spec.target != "x86_64-unknown-linux-gnu":
+        return None
+    entrypoint = f"bin/{variant.entrypoint_name(spec)}"
+    return {
+        "name": variant.name,
+        "version": version,
+        "description": "Independent terminal client based on Codex with concurrent chat switching",
+        "license": "Apache-2.0",
+        "bin": {variant.executable_stem: entrypoint},
+        "os": ["linux"],
+        "cpu": ["x64"],
+        "libc": ["glibc"],
+        "files": [
+            entrypoint,
+            "bin/codex-code-mode-host",
+            "bin/codex-exec-server",
+            "codex-package.json",
+            "codex-path/rg",
+            "codex-resources/bwrap",
+            *TURNHOP_FILES,
+        ],
+    }
 
 
 def prepare_package_dir(package_dir: Path, *, force: bool) -> None:
@@ -51,8 +80,8 @@ def build_package_dir(
     resources_dir.mkdir()
     path_dir.mkdir()
 
-    if variant.name == "threadline":
-        for name, source in THREADLINE_FILES.items():
+    if variant.name == "turnhop":
+        for name, source in TURNHOP_FILES.items():
             shutil.copyfile(source, package_dir / name)
 
     entrypoint_name = variant.entrypoint_name(spec)
@@ -101,6 +130,9 @@ def build_package_dir(
         "pathDir": "codex-path",
     }
     write_json(package_dir / "codex-package.json", metadata)
+    npm = turnhop_npm_manifest(variant, spec, version)
+    if npm is not None:
+        write_json(package_dir / "package.json", npm)
 
 
 def validate_package_dir(
@@ -149,11 +181,16 @@ def validate_package_dir(
     ]
     executable_files = list(required_files)
 
-    if variant.name == "threadline":
-        required_files.extend(Path(name) for name in THREADLINE_FILES)
+    if variant.name == "turnhop":
+        required_files.extend(Path(name) for name in TURNHOP_FILES)
+        npm = turnhop_npm_manifest(variant, spec, metadata["version"])
+        if npm is not None:
+            manifest = package_dir / "package.json"
+            if not manifest.is_file() or json.loads(manifest.read_text()) != npm:
+                raise RuntimeError("Missing or inconsistent Turnhop package.json")
         stock = Path("bin") / PACKAGE_VARIANTS["codex"].entrypoint_name(spec)
         if (package_dir / stock).exists() or (package_dir / stock).is_symlink():
-            raise RuntimeError(f"Unexpected stock executable in Threadline package: {stock}")
+            raise RuntimeError(f"Unexpected stock executable in Turnhop package: {stock}")
 
     if spec.is_linux:
         required_files.append(Path("codex-resources") / "bwrap")

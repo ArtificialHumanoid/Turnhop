@@ -5,17 +5,17 @@ use std::sync::OnceLock;
 /// The current Codex CLI version as embedded at compile time.
 pub const CODEX_CLI_VERSION: &str = env!("CARGO_PKG_VERSION");
 
-/// Threadline shares the client and protocol with Codex. Only the packaged
+/// Turnhop shares the client and protocol with Codex. Only the packaged
 /// entrypoint selects its presentation, release version and update policy.
-pub fn threadline_version() -> Option<&'static str> {
+pub fn turnhop_version() -> Option<&'static str> {
     static VERSION: OnceLock<Option<String>> = OnceLock::new();
     VERSION
         .get_or_init(|| {
             let exe = std::env::current_exe().ok()?;
             let name = if cfg!(windows) {
-                "threadline.exe"
+                "turnhop.exe"
             } else {
-                "threadline"
+                "turnhop"
             };
             if exe.file_name()? != OsStr::new(name) {
                 return None;
@@ -30,16 +30,16 @@ pub fn threadline_version() -> Option<&'static str> {
 }
 
 pub(crate) fn command_name() -> &'static str {
-    if threadline_version().is_some() {
-        "threadline"
+    if turnhop_version().is_some() {
+        "turnhop"
     } else {
         "codex"
     }
 }
 
 pub(crate) fn composer_placeholder() -> &'static str {
-    if threadline_version().is_some() {
-        "Ask Threadline to do anything"
+    if turnhop_version().is_some() {
+        "Ask Turnhop to do anything"
     } else {
         "Ask Codex to do anything"
     }

@@ -103,8 +103,8 @@ impl WidgetRef for &WelcomeWidget {
         Clear.render(area, buf);
         let layout_area = self.layout_area.get().unwrap_or(area);
         // Skip the animation entirely when the viewport is too small so we don't clip frames.
-        let threadline = crate::threadline_version().is_some();
-        let show_animation = !threadline
+        let turnhop = crate::turnhop_version().is_some();
+        let show_animation = !turnhop
             && self.animations_enabled
             && self.presentation.get() != Presentation::Hidden
             && layout_area.height >= MIN_ANIMATION_HEIGHT
@@ -135,8 +135,8 @@ impl WidgetRef for &WelcomeWidget {
         lines.push(Line::from(vec![
             "  ".into(),
             "Welcome to ".into(),
-            if threadline { "Threadline" } else { "Codex" }.bold(),
-            if threadline {
+            if turnhop { "Turnhop" } else { "Codex" }.bold(),
+            if turnhop {
                 ", an independent terminal client based on Codex"
             } else {
                 ", OpenAI's command-line coding agent"

@@ -416,7 +416,7 @@ fn fullscreen_transcript_can_opt_out_to_terminal_scrollback() -> Result<()> {
 }
 
 pub(super) struct PtyCodex {
-    threadline: bool,
+    turnhop: bool,
     master: File,
     slave: File,
     child: Child,
@@ -540,9 +540,9 @@ impl PtyCodex {
             .context("start Codex in focus-test pseudo-terminal")?;
 
         Ok(Self {
-            threadline: Path::new(command.get_program())
+            turnhop: Path::new(command.get_program())
                 .file_stem()
-                .is_some_and(|name| name == "threadline"),
+                .is_some_and(|name| name == "turnhop"),
             master,
             slave,
             child,
@@ -559,16 +559,16 @@ impl PtyCodex {
     }
 
     fn session_title(&self) -> &'static str {
-        if self.threadline {
-            "Threadline"
+        if self.turnhop {
+            "Turnhop"
         } else {
             "OpenAI Codex"
         }
     }
 
     fn composer_prompt(&self) -> &'static str {
-        if self.threadline {
-            "Ask Threadline to do anything"
+        if self.turnhop {
+            "Ask Turnhop to do anything"
         } else {
             "Ask Codex to do anything"
         }

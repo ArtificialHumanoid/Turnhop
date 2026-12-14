@@ -48,8 +48,8 @@ def parse_args() -> argparse.Namespace:
     args = create_parser().parse_args()
     if args.package_version is None:
         args.package_version = read_workspace_version()
-        if args.variant == "threadline":
-            args.package_version += "-threadline.1"
+        if args.variant == "turnhop":
+            args.package_version += "-turnhop.1"
     return args
 
 
@@ -76,7 +76,7 @@ def create_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--package-version",
         type=parse_package_version,
-        help="Package version. Defaults to the workspace version with a -threadline.1 suffix for Threadline.",
+        help="Package version. Defaults to the workspace version with a -turnhop.1 suffix for Turnhop.",
     )
     parser.add_argument(
         "--package-dir",

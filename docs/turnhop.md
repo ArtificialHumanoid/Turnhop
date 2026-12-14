@@ -1,0 +1,71 @@
+# Turnhop
+
+Turnhop is an independent terminal client based on OpenAI Codex. OpenAI
+does not publish or support this distribution. See the packaged LICENSE and
+NOTICE for the upstream license and credits.
+
+## Linux x64 preview
+
+This preview targets Ubuntu 24.04 x86-64 with glibc 2.39 and OpenSSL 3.
+Choose one of the two installation methods below. Keep any existing
+`codex` command in place and check for an unrelated `turnhop` on your PATH
+before creating a link.
+
+### Standalone archive
+
+Verify the archive against the supplied SHA-256 checksum. Extract each
+version into its own empty directory. Run `./bin/turnhop --version`
+from there, then `./bin/turnhop`. Keep the package together so the
+client can find its helpers, metadata and resources. For a short command,
+link only `bin/turnhop` into a directory on your PATH as `turnhop`.
+
+### Local npm package
+
+Verify the supplied `.tgz` checksum. Install the local file in a separate
+prefix, replacing the example filename with the one you downloaded.
+
+```sh
+npm install --global --prefix "$HOME/.local/turnhop" --offline --ignore-scripts ./turnhop-0.177.4-turnhop.1.tgz
+"$HOME/.local/turnhop/bin/turnhop" --version
+```
+
+This package includes the native client and helpers. It requires no
+install scripts or additional downloads.
+
+## Configuration and session history
+
+Turnhop uses the same local configuration, credentials and session
+history as Codex in `CODEX_HOME` (normally `~/.codex`). Changes to shared
+settings and chats are visible to both clients. To try it separately,
+set `CODEX_HOME` to an existing empty directory for that launch. Turnhop
+can reuse a running local Codex server, including its provider settings.
+If none is available it runs an embedded server. It leaves daemon startup
+and restart to Codex. Use `--no-daemon` to force the embedded server or
+`--remote` to select a server explicitly.
+
+## Working across conversations
+
+While a reply streams, enter `/resume` to open the picker or use
+`/resume <id-or-name>`. Use `/new` to begin another conversation. In a Git
+repository, select **Use current Git worktree**. Creating a separate
+worktree requires an idle session. Return to the first chat with `/resume`
+to see its result. Keep the client open while background turns run.
+
+To archive another conversation, select it in `/resume` and press
+`Ctrl+A`. From **Filter**, press `Tab` to focus **Status**, choose
+**Archived** and press `Enter` on a conversation to restore and reopen it.
+Use `/archive` for the current conversation.
+
+## Updates, rollback and removal
+
+`turnhop update` prints manual instructions. It never runs the Codex
+installer. Wait for active conversations to finish before switching versions.
+
+- For an archive, verify and extract the next version beside the old one.
+  Point your `turnhop` link at the new `bin/turnhop`. Switch back to roll
+  back. To uninstall, remove only your Turnhop link and extracted directories.
+- For npm, repeat the install command with the new or previous tarball.
+  To remove that installation, run
+  `npm uninstall --global --prefix "$HOME/.local/turnhop" turnhop`.
+
+Check the version after each switch. Keep `CODEX_HOME` intact.

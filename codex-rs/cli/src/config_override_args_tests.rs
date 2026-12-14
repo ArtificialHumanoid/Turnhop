@@ -7,16 +7,13 @@ use crate::mcp_cmd::McpSubcommand;
 use pretty_assertions::assert_eq;
 
 #[test]
-fn threadline_identifies_its_own_package_and_update_path() {
-    let mut cli = command_for_package(Some("0.177.4-threadline.1"));
-    assert_eq!(cli.get_bin_name(), Some("threadline"));
-    assert_eq!(
-        cli.render_version().trim(),
-        "threadline 0.177.4-threadline.1"
-    );
+fn turnhop_identifies_its_own_package_and_update_path() {
+    let mut cli = command_for_package(Some("0.177.4-turnhop.1"));
+    assert_eq!(cli.get_bin_name(), Some("turnhop"));
+    assert_eq!(cli.render_version().trim(), "turnhop 0.177.4-turnhop.1");
     let help = cli.render_long_help().to_string();
-    assert!(help.contains("threadline [OPTIONS]"));
-    assert!(help.contains("manual Threadline update instructions"));
+    assert!(help.contains("turnhop [OPTIONS]"));
+    assert!(help.contains("manual Turnhop update instructions"));
     let stock = command_for_package(None);
     assert_eq!(stock.get_bin_name(), Some("codex"));
     assert_eq!(stock.get_version(), Some(env!("CARGO_PKG_VERSION")));

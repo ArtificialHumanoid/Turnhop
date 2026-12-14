@@ -14,14 +14,14 @@ from codex_package.version import read_workspace_version
 
 
 class PackageVersionTest(unittest.TestCase):
-    def test_threadline_version_has_its_own_release_sequence(self) -> None:
-        with patch.object(sys, "argv", ["build", "--variant", "threadline"]):
+    def test_turnhop_version_has_its_own_release_sequence(self) -> None:
+        with patch.object(sys, "argv", ["build", "--variant", "turnhop"]):
             self.assertEqual(
-                parse_args().package_version, read_workspace_version() + "-threadline.1"
+                parse_args().package_version, read_workspace_version() + "-turnhop.1"
             )
         with patch.object(sys, "argv", ["build"]):
             self.assertEqual(parse_args().package_version, read_workspace_version())
-        args = ["build", "--variant", "threadline", "--package-version", "1.2.3"]
+        args = ["build", "--variant", "turnhop", "--package-version", "1.2.3"]
         with patch.object(sys, "argv", args):
             self.assertEqual(parse_args().package_version, "1.2.3")
 

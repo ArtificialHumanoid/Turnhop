@@ -25,7 +25,7 @@ use crate::version::CODEX_CLI_VERSION;
 pub(crate) use crate::updates_cache::dismiss_version;
 
 pub fn get_upgrade_version(config: &Config) -> Option<String> {
-    if crate::threadline_version().is_some()
+    if crate::turnhop_version().is_some()
         || !config.check_for_update_on_startup
         || is_source_build_version(CODEX_CLI_VERSION)
     {

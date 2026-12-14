@@ -24,8 +24,8 @@ from codex_package.targets import default_target
 
 
 class PackageLayoutTest(unittest.TestCase):
-    def test_threadline_package_keeps_codex_out_of_the_install_path(self) -> None:
-        variant = PACKAGE_VARIANTS["threadline"]
+    def test_turnhop_package_keeps_codex_out_of_the_install_path(self) -> None:
+        variant = PACKAGE_VARIANTS["turnhop"]
         spec = TARGET_SPECS["x86_64-unknown-linux-gnu"]
         self.assertEqual(variant.cargo_bin, "codex")
         with tempfile.TemporaryDirectory() as tmp:
@@ -34,23 +34,57 @@ class PackageLayoutTest(unittest.TestCase):
             package.mkdir()
             source = touch_executable(root / "codex")
             inputs = PackageInputs(source, source, source, source, source, None, None)
-            build_package_dir(package, "0.177.4-threadline.1", variant, spec, inputs)
+            build_package_dir(package, "0.177.4-turnhop.1", variant, spec, inputs)
             validate_package_dir(package, variant, spec)
             metadata = json.loads((package / "codex-package.json").read_text())
-            self.assertEqual(metadata["variant"], "threadline")
-            self.assertEqual(metadata["entrypoint"], "bin/threadline")
-            self.assertEqual(metadata["version"], "0.177.4-threadline.1")
-            self.assertTrue((package / "bin/threadline").is_file())
+            self.assertEqual(metadata["variant"], "turnhop")
+            self.assertEqual(metadata["entrypoint"], "bin/turnhop")
+            self.assertEqual(metadata["version"], "0.177.4-turnhop.1")
+            self.assertTrue((package / "bin/turnhop").is_file())
             self.assertFalse((package / "bin/codex").exists())
+            manifest = json.loads((package / "package.json").read_text())
+            self.assertEqual(manifest["name"], "turnhop")
+            self.assertEqual(manifest["version"], metadata["version"])
+            self.assertEqual(manifest["bin"], {"turnhop": "bin/turnhop"})
+            self.assertEqual(manifest["os"], ["linux"])
+            self.assertEqual(manifest["cpu"], ["x64"])
+            self.assertEqual(manifest["libc"], ["glibc"])
+            self.assertNotIn("scripts", manifest)
+            self.assertEqual(
+                set(manifest["files"]),
+                {
+                    path.relative_to(package).as_posix()
+                    for path in package.rglob("*")
+                    if path.is_file() and path.name != "package.json"
+                },
+            )
+            self.assertIn("# Turnhop", (package / "README.md").read_text())
             for name in ("LICENSE", "NOTICE", "README.md"):
                 self.assertTrue((package / name).read_text().strip())
             (package / "bin/codex").touch()
             with self.assertRaisesRegex(RuntimeError, "Unexpected stock executable"):
                 validate_package_dir(package, variant, spec)
             (package / "bin/codex").unlink()
+            (package / "package.json").write_text("{}")
+            with self.assertRaisesRegex(RuntimeError, "package.json"):
+                validate_package_dir(package, variant, spec)
+            (package / "package.json").write_text(json.dumps(manifest))
             (package / "NOTICE").unlink()
             with self.assertRaisesRegex(RuntimeError, "NOTICE"):
                 validate_package_dir(package, variant, spec)
+
+    def test_turnhop_musl_archive_does_not_advertise_a_glibc_package(self) -> None:
+        variant = PACKAGE_VARIANTS["turnhop"]
+        spec = TARGET_SPECS["x86_64-unknown-linux-musl"]
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            package = root / "package"
+            package.mkdir()
+            exe = touch_executable(root / "codex")
+            inputs = PackageInputs(exe, exe, exe, exe, exe, None, None)
+            build_package_dir(package, "1.2.3", variant, spec, inputs)
+            validate_package_dir(package, variant, spec)
+            self.assertFalse((package / "package.json").exists())
 
     @unittest.skipIf(sys.platform == "win32", "MSVC symbols are separate PDB files")
     def test_strip_policy_preserves_inputs_and_runs_packaged_executables(self) -> None:
@@ -214,6 +248,7 @@ int main(void) {
 
                         build_package_dir(package_dir, "1.2.3", variant, spec, inputs)
                         validate_package_dir(package_dir, variant, spec)
+                        self.assertFalse((package_dir / "package.json").exists())
                         for suffix in (".tar.gz", ".tar.zst"):
                             archive_path = root / f"package{suffix}"
                             write_archive(package_dir, archive_path, force=False)

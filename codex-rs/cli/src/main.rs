@@ -873,9 +873,9 @@ fn resolve_windows_update_command_from_path(
 }
 
 fn run_update_command() -> anyhow::Result<()> {
-    if codex_tui::threadline_version().is_some() {
+    if codex_tui::turnhop_version().is_some() {
         println!(
-            "Install the new Threadline archive in a separate directory and point your threadline symlink at its bin/threadline. See the packaged README.md for rollback instructions."
+            "For an archive, extract the new Turnhop version separately and point your turnhop link at its bin/turnhop. For npm, install the verified Turnhop tarball in the same prefix. See the packaged README.md for rollback instructions."
         );
         return Ok(());
     }

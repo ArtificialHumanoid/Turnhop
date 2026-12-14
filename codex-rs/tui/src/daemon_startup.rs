@@ -22,10 +22,10 @@ pub(super) const OSS_ENDPOINT_EXCLUSION: &str = "--oss with CODEX_OSS_BASE_URL o
 pub(super) const CUSTOM_OSS_PROVIDER_EXCLUSION: &str = "--oss with a custom provider";
 pub(super) const GATEWAY_SIGN_IN_EXCLUSION: &str = "custom provider or gateway sign-in";
 
-/// Threadline can discover an existing server and use its provider defaults.
+/// Turnhop can discover an existing server and use its provider defaults.
 /// Installing or restarting that server remains the owning client's job.
 pub(super) fn can_manage_local_daemon() -> bool {
-    crate::threadline_version().is_none()
+    crate::turnhop_version().is_none()
 }
 
 pub(super) fn is_builtin_oss_provider(provider: &str) -> bool {

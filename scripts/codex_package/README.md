@@ -42,19 +42,25 @@ artifacts; pass a GNU Linux target explicitly for native glibc local builds. If
 prints its path after the package is built.
 
 The `--variant` flag selects the package entrypoint. Supported variants are
-`codex`, `codex-app-server` and `threadline`. The `--package-version` flag sets
+`codex`, `codex-app-server` and `turnhop`. The `--package-version` flag sets
 the version in `codex-package.json`. Both Codex variants default to
 `[workspace.package].version` in `codex-rs/Cargo.toml`.
 
-### Threadline
+### Turnhop
 
-Use `--variant threadline` for the independent [Threadline package](../../docs/threadline.md).
-It builds the same Cargo target as Codex and stages it as `bin/threadline`.
+Use `--variant turnhop` for the independent [Turnhop package](../../docs/turnhop.md).
+It builds the same Cargo target as Codex and stages it as `bin/turnhop`.
 Use the client and helpers built from the same revision of this fork.
 The package version defaults to the workspace version with a
-`-threadline.1` suffix. Pass `--package-version` for subsequent releases.
+`-turnhop.1` suffix. Pass `--package-version` for subsequent releases.
 The archive includes the user guide, LICENSE and NOTICE. Check the extracted
 entrypoint's version, help and completion output before distribution.
+
+For `x86_64-unknown-linux-gnu`, the builder also writes a native npm manifest
+from the same package version and entrypoint. Run `npm pack --ignore-scripts`
+inside the staged package directory and test the resulting local tarball
+in an empty prefix. Only `turnhop` should appear in the prefix's `bin`
+directory. The two helpers, ripgrep and bubblewrap stay inside the package.
 
 ## Source-built artifacts
 

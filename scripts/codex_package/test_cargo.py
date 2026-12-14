@@ -15,7 +15,7 @@ from codex_package.targets import TARGET_SPECS
 
 
 class SourceBinariesForTargetTest(unittest.TestCase):
-    def test_threadline_collects_the_shared_codex_target_before_renaming(self) -> None:
+    def test_turnhop_collects_the_shared_codex_target_before_renaming(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir)
             entrypoint = touch_file(root / "codex")
@@ -27,7 +27,7 @@ class SourceBinariesForTargetTest(unittest.TestCase):
             ):
                 outputs = build_source_binaries(
                     TARGET_SPECS["x86_64-unknown-linux-gnu"],
-                    PACKAGE_VARIANTS["threadline"],
+                    PACKAGE_VARIANTS["turnhop"],
                     cargo="cargo",
                     profile="release",
                     entrypoint_bin=None,

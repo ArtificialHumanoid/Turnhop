@@ -41,8 +41,8 @@ pub(crate) fn with_border_with_inner_width(
 }
 
 fn product_header(version: &str) -> (&'static str, &str) {
-    match crate::threadline_version() {
-        Some(release) => ("Threadline", release),
+    match crate::turnhop_version() {
+        Some(release) => ("Turnhop", release),
         None => ("OpenAI Codex", version),
     }
 }
