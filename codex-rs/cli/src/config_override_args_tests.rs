@@ -8,9 +8,9 @@ use pretty_assertions::assert_eq;
 
 #[test]
 fn turnhop_identifies_its_own_package_and_update_path() {
-    let mut cli = command_for_package(Some("0.177.4-turnhop.1"));
+    let mut cli = command_for_package(Some("0.177.4-turnhop.0"));
     assert_eq!(cli.get_bin_name(), Some("turnhop"));
-    assert_eq!(cli.render_version().trim(), "turnhop 0.177.4-turnhop.1");
+    assert_eq!(cli.render_version().trim(), "turnhop 0.177.4-turnhop.0");
     let help = cli.render_long_help().to_string();
     assert!(help.contains("turnhop [OPTIONS]"));
     assert!(help.contains("manual Turnhop update instructions"));

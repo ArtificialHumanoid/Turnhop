@@ -51,8 +51,10 @@ the version in `codex-package.json`. Both Codex variants default to
 Use `--variant turnhop` for the independent [Turnhop package](../../docs/turnhop.md).
 It builds the same Cargo target as Codex and stages it as `bin/turnhop`.
 Use the client and helpers built from the same revision of this fork.
-The package version defaults to the workspace version with a
-`-turnhop.1` suffix. Pass `--package-version` for subsequent releases.
+For each upstream version, the first Turnhop prerelease starts at
+`-turnhop.0`. The builder appends that suffix to the workspace version
+by default. For subsequent prereleases, pass the full version with
+`--package-version` and increment the final number.
 The archive includes the user guide, LICENSE and NOTICE. Check the extracted
 entrypoint's version, help and completion output before distribution.
 

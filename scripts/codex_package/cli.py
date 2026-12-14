@@ -20,6 +20,8 @@ from .targets import resolve_input_path
 from .version import read_workspace_version
 
 
+TURNHOP_INITIAL_SUFFIX = "-turnhop.0"
+
 # Release pipelines run this builder with system Python, so avoid new dependencies.
 SEMVER_PATTERN = re.compile(
     r"(?P<major>0|[1-9][0-9]*)\."
@@ -49,7 +51,7 @@ def parse_args() -> argparse.Namespace:
     if args.package_version is None:
         args.package_version = read_workspace_version()
         if args.variant == "turnhop":
-            args.package_version += "-turnhop.1"
+            args.package_version += TURNHOP_INITIAL_SUFFIX
     return args
 
 
@@ -76,7 +78,10 @@ def create_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--package-version",
         type=parse_package_version,
-        help="Package version. Defaults to the workspace version with a -turnhop.1 suffix for Turnhop.",
+        help=(
+            "Package version. Defaults to the workspace version with a "
+            f"{TURNHOP_INITIAL_SUFFIX} suffix for Turnhop."
+        ),
     )
     parser.add_argument(
         "--package-dir",

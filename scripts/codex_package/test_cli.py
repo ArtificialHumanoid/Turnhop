@@ -8,6 +8,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from codex_package.cli import create_parser
 from codex_package.cli import parse_args
 from codex_package.cli import parse_package_version
 from codex_package.version import read_workspace_version
@@ -17,13 +18,20 @@ class PackageVersionTest(unittest.TestCase):
     def test_turnhop_version_has_its_own_release_sequence(self) -> None:
         with patch.object(sys, "argv", ["build", "--variant", "turnhop"]):
             self.assertEqual(
-                parse_args().package_version, read_workspace_version() + "-turnhop.1"
+                parse_args().package_version, read_workspace_version() + "-turnhop.0"
             )
         with patch.object(sys, "argv", ["build"]):
             self.assertEqual(parse_args().package_version, read_workspace_version())
         args = ["build", "--variant", "turnhop", "--package-version", "1.2.3"]
         with patch.object(sys, "argv", args):
             self.assertEqual(parse_args().package_version, "1.2.3")
+
+    def test_turnhop_help_and_explicit_prerelease_version(self) -> None:
+        self.assertIn("-turnhop.0", create_parser().format_help())
+        version = read_workspace_version() + "-turnhop.1"
+        args = ["build", "--variant", "turnhop", "--package-version", version]
+        with patch.object(sys, "argv", args):
+            self.assertEqual(parse_args().package_version, version)
 
     def test_accepts_release_prerelease_and_build_versions(self) -> None:
         for version in (

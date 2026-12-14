@@ -25,7 +25,7 @@ Verify the supplied `.tgz` checksum. Install the local file in a separate
 prefix, replacing the example filename with the one you downloaded.
 
 ```sh
-npm install --global --prefix "$HOME/.local/turnhop" --offline --ignore-scripts ./turnhop-0.177.4-turnhop.1.tgz
+npm install --global --prefix "$HOME/.local/turnhop" --offline --ignore-scripts ./turnhop-0.177.4-turnhop.0.tgz
 "$HOME/.local/turnhop/bin/turnhop" --version
 ```
 
