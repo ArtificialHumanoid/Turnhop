@@ -1,3 +1,5 @@
+// Modified by the Turnhop project from OpenAI Codex.
+
 //! Session headers, onboarding guidance, and transcript cards.
 
 use super::*;
@@ -40,11 +42,19 @@ pub(crate) fn with_border_with_inner_width(
     out
 }
 
+fn product_header(version: &str) -> (&'static str, &str) {
+    match crate::turnhop_version() {
+        Some(release) => ("Turnhop", release),
+        None => ("OpenAI Codex", version),
+    }
+}
+
 /// Brand title shared by the session header and the status card; each owns its own indentation.
 pub(crate) fn codex_title(version: &str) -> Vec<Span<'static>> {
+    let (title, version) = product_header(version);
     vec![
         ">_ ".fg(accent_color()),
-        "OpenAI Codex".bold(),
+        title.bold(),
         format!(" (v{version})").dim(),
     ]
 }
@@ -405,8 +415,9 @@ impl HistoryCell for SessionHeaderHistoryCell {
     }
 
     fn raw_lines(&self) -> Vec<Line<'static>> {
+        let (title, version) = product_header(&self.version);
         let mut lines = vec![
-            Line::from(format!("OpenAI Codex (v{})", self.version)),
+            Line::from(format!("{title} (v{version})")),
             Line::from(format!(
                 "model: {}{}",
                 self.model,

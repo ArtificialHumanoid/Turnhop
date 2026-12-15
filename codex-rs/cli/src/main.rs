@@ -1,5 +1,6 @@
+// Modified by the Turnhop project from OpenAI Codex.
+
 use clap::Args;
-use clap::CommandFactory;
 use clap::Parser;
 use clap_complete::Shell;
 use clap_complete::generate;
@@ -877,6 +878,12 @@ fn resolve_windows_update_command_from_path(
 }
 
 fn run_update_command() -> anyhow::Result<()> {
+    if codex_tui::turnhop_version().is_some() {
+        println!(
+            "For an archive, extract the new Turnhop version separately and point your turnhop link at its bin/turnhop. For npm, install the verified Turnhop tarball in the same prefix. See the packaged README.md for rollback instructions."
+        );
+        return Ok(());
+    }
     #[cfg(debug_assertions)]
     {
         anyhow::bail!(
@@ -2833,8 +2840,8 @@ fn merge_interactive_cli_flags(interactive: &mut TuiCli, mut subcommand_cli: Tui
 }
 
 fn print_completion(cmd: CompletionCommand) {
-    let mut app = MultitoolCli::command();
-    let name = "codex";
+    let mut app = config_override_args::cli_command();
+    let name = app.get_bin_name().unwrap_or("codex").to_string();
     generate(cmd.shell, &mut app, name, &mut std::io::stdout());
 }
 
@@ -2842,6 +2849,7 @@ fn print_completion(cmd: CompletionCommand) {
 mod tests {
     use super::*;
     use assert_matches::assert_matches;
+    use clap::CommandFactory;
     use codex_protocol::ThreadId;
     use codex_tui::TokenUsage;
     use pretty_assertions::assert_eq;

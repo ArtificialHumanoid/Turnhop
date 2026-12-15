@@ -1,3 +1,5 @@
+// Modified by the Turnhop project from OpenAI Codex.
+
 //! Local daemon launch policy. Explicit embedded launches never discover or start a daemon;
 //! optional attachment may fall back to embedded mode, while automatic launches
 //! require a compatible shared server and a successful connection, except when
@@ -21,6 +23,12 @@ pub(super) const WSL_DRVFS_EXCLUSION: &str = "a Windows-mounted WSL CODEX_HOME (
 pub(super) const OSS_ENDPOINT_EXCLUSION: &str = "--oss with CODEX_OSS_BASE_URL or CODEX_OSS_PORT";
 pub(super) const CUSTOM_OSS_PROVIDER_EXCLUSION: &str = "--oss with a custom provider";
 pub(super) const GATEWAY_SIGN_IN_EXCLUSION: &str = "custom provider or gateway sign-in";
+
+/// Turnhop can discover an existing server and use its provider defaults.
+/// Installing or restarting that server remains the owning client's job.
+pub(super) fn can_manage_local_daemon() -> bool {
+    crate::turnhop_version().is_none()
+}
 
 pub(super) fn is_builtin_oss_provider(provider: &str) -> bool {
     matches!(

@@ -1,3 +1,5 @@
+// Modified by the Turnhop project from OpenAI Codex.
+
 // Forbid accidental stdout/stderr writes in the *library* portion of the TUI.
 // The standalone `codex-tui` binary prints a short help message before the
 // alternate‑screen mode starts; that file opts‑out locally via `allow`.
@@ -288,6 +290,7 @@ mod updates;
 mod updates_cache;
 mod user_prompt;
 mod version;
+pub use version::turnhop_version;
 mod vim_search;
 mod width;
 mod windows_sandbox;
