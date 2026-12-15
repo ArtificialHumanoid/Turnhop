@@ -1,3 +1,4 @@
+# Modified by the Turnhop project from OpenAI Codex.
 # Release workflow for codex-rs.
 # To release, follow a workflow like:
 # ```
@@ -27,6 +28,8 @@ concurrency:
 
 jobs:
   tag-check:
+    # Stock tags do not select a Turnhop release platform.
+    if: github.repository == 'openai/codex'
     outputs:
       build-systems: >-
         ${{ github.repository == 'openai/codex' && github.ref_protected &&
