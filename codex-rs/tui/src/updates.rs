@@ -1,3 +1,5 @@
+// Modified by the Turnhop project from OpenAI Codex 0.177.4.
+
 #![cfg(not(debug_assertions))]
 
 use crate::legacy_core::config::Config;

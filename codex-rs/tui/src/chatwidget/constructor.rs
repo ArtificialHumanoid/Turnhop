@@ -1,3 +1,5 @@
+// Modified by the Turnhop project from OpenAI Codex 0.177.4.
+
 //! Construction and initial wiring for `ChatWidget`.
 
 use super::*;

@@ -1,3 +1,5 @@
+// Modified by the Turnhop project from OpenAI Codex 0.177.4.
+
 //! Shared helpers for filtering and matching built-in and model service-tier slash commands.
 //!
 //! The same sandbox- and feature-gating rules are used by both the composer

@@ -1,3 +1,5 @@
+// Modified by the Turnhop project from OpenAI Codex 0.177.4.
+
 use super::helpers::drain_insert_history_transcript;
 use super::*;
 use crate::bottom_pane::slash_commands::ServiceTierCommand;

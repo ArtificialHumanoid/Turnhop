@@ -1,3 +1,5 @@
+// Modified by the Turnhop project from OpenAI Codex 0.177.4.
+
 //! Local daemon launch policy. Explicit embedded launches never discover or start a daemon;
 //! optional attachment may fall back to embedded mode, while automatic launches
 //! require a compatible shared server and a successful connection, except when

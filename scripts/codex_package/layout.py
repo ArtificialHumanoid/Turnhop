@@ -1,3 +1,4 @@
+# Modified by the Turnhop project from OpenAI Codex 0.177.4.
 """Canonical Codex package directory layout."""
 
 import json
@@ -6,18 +7,14 @@ import stat
 from pathlib import Path
 
 from .targets import PACKAGE_VARIANTS
-from .targets import REPO_ROOT
 from .targets import PackageInputs
 from .targets import PackageVariant
 from .targets import TargetSpec
+from .turnhop import check_bwrap_digest
+from .turnhop import turnhop_files
 
 
 LAYOUT_VERSION = 1
-TURNHOP_FILES = {
-    "LICENSE": REPO_ROOT / "LICENSE",
-    "NOTICE": REPO_ROOT / "NOTICE",
-    "README.md": REPO_ROOT / "docs/turnhop.md",
-}
 
 
 def turnhop_npm_manifest(
@@ -44,7 +41,7 @@ def turnhop_npm_manifest(
             "codex-package.json",
             "codex-path/rg",
             "codex-resources/bwrap",
-            *TURNHOP_FILES,
+            *turnhop_files(spec),
         ],
     }
 
@@ -81,8 +78,10 @@ def build_package_dir(
     path_dir.mkdir()
 
     if variant.name == "turnhop":
-        for name, source in TURNHOP_FILES.items():
-            shutil.copyfile(source, package_dir / name)
+        for name, source in turnhop_files(spec).items():
+            dest = package_dir / name
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(source, dest)
 
     entrypoint_name = variant.entrypoint_name(spec)
     copy_executable(
@@ -182,7 +181,10 @@ def validate_package_dir(
     executable_files = list(required_files)
 
     if variant.name == "turnhop":
-        required_files.extend(Path(name) for name in TURNHOP_FILES)
+        for name, source in turnhop_files(spec).items():
+            staged = package_dir / name
+            if not staged.is_file() or staged.read_bytes() != source.read_bytes():
+                raise RuntimeError(f"Missing or inconsistent Turnhop file: {name}")
         npm = turnhop_npm_manifest(variant, spec, metadata["version"])
         if npm is not None:
             manifest = package_dir / "package.json"
@@ -214,6 +216,9 @@ def validate_package_dir(
             path = package_dir / relative_file
             if not is_executable(path):
                 raise RuntimeError(f"Package file is not executable: {relative_file}")
+
+    if variant.name == "turnhop" and spec.is_linux:
+        check_bwrap_digest(package_dir, variant.entrypoint_name(spec))
 
 
 def copy_executable(src: Path, dest: Path, *, is_windows: bool) -> None:

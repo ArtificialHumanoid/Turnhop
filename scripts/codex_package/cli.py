@@ -1,3 +1,4 @@
+# Modified by the Turnhop project from OpenAI Codex 0.177.4.
 """Command-line interface for building Codex package directories."""
 
 import argparse

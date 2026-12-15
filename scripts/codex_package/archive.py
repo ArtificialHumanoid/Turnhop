@@ -1,3 +1,4 @@
+# Modified by the Turnhop project from OpenAI Codex 0.177.4.
 """Archive writers for canonical Codex package directories."""
 
 import shutil

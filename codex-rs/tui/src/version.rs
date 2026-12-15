@@ -1,3 +1,5 @@
+// Modified by the Turnhop project from OpenAI Codex 0.177.4.
+
 use codex_install_context::InstallContext;
 use std::ffi::OsStr;
 use std::sync::OnceLock;

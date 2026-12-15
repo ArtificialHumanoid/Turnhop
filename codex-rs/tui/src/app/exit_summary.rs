@@ -1,3 +1,5 @@
+// Modified by the Turnhop project from OpenAI Codex 0.177.4.
+
 //! Exit output distinguishes a disconnected client from a stopped embedded server.
 //! After embedded shutdown, a parent-owned sub-agent can only be reopened through its root.
 

@@ -1,3 +1,4 @@
+# Modified by the Turnhop project from OpenAI Codex 0.177.4.
 """Cargo builds for source-built Codex package artifacts."""
 
 import os
@@ -8,6 +9,7 @@ from pathlib import Path
 from .targets import REPO_ROOT
 from .targets import PackageVariant
 from .targets import TargetSpec
+from .turnhop import bwrap_sha256
 from .v8 import resolve_codex_v8_cargo_env
 
 
@@ -43,6 +45,37 @@ def build_source_binaries(
         codex_command_runner_bin=codex_command_runner_bin,
         codex_windows_sandbox_setup_bin=codex_windows_sandbox_setup_bin,
     )
+    output_dir = cargo_profile_output_dir(spec, profile)
+    pin_bwrap = spec.is_linux and variant.name == "turnhop"
+    if pin_bwrap and bwrap_bin is None:
+        # The package includes the vendored sources for this helper.
+        if "CODEX_SKIP_BWRAP_BUILD" in os.environ:
+            raise RuntimeError("Unset CODEX_SKIP_BWRAP_BUILD to build Turnhop")
+        custom_source = os.environ.get("CODEX_BWRAP_SOURCE_DIR")
+        if custom_source is not None and (
+            CODEX_RS_ROOT / custom_source
+        ).resolve() != (CODEX_RS_ROOT / "vendor/bubblewrap").resolve():
+            raise RuntimeError("CODEX_BWRAP_SOURCE_DIR must match the packaged sources")
+
+        # Finalize the helper before either consumer compiles its digest.
+        cmd = [
+            cargo,
+            "rustc",
+            "--target",
+            spec.target,
+            "--profile",
+            profile,
+            "-p",
+            "codex-bwrap",
+            "--bin",
+            "bwrap",
+        ]
+        if profile == "release":
+            cmd.extend(["--", "-Cstrip=symbols"])
+        print("+", " ".join(cmd))
+        subprocess.run(cmd, cwd=CODEX_RS_ROOT, check=True)
+        bwrap_bin = output_dir / "bwrap"
+
     binaries = source_binaries_for_target(
         spec,
         variant,
@@ -75,6 +108,11 @@ def build_source_binaries(
             codex_v8_env = resolve_codex_v8_cargo_env(spec)
             if codex_v8_env:
                 cargo_env = {**os.environ, **codex_v8_env}
+        if pin_bwrap and bwrap_bin is not None:
+            cargo_env = {
+                **(cargo_env or os.environ),
+                "CODEX_BWRAP_SHA256": bwrap_sha256(bwrap_bin),
+            }
 
         print("+", " ".join(cmd))
         subprocess.run(
@@ -84,7 +122,6 @@ def build_source_binaries(
             env=cargo_env,
         )
 
-    output_dir = cargo_profile_output_dir(spec, profile)
     outputs = SourceBuildOutputs(
         entrypoint_bin=resolve_output_path(
             entrypoint_bin,

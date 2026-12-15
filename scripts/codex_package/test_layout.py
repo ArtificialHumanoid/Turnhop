@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Modified by the Turnhop project from OpenAI Codex 0.177.4.
 
 from pathlib import Path
 import hashlib
@@ -23,6 +24,14 @@ from codex_package.targets import TARGET_SPECS
 from codex_package.targets import default_target
 
 
+def turnhop_inputs(root: Path) -> PackageInputs:
+    helper = touch_executable(root / "bwrap")
+    helper.write_bytes(b"bundled helper")
+    client = touch_executable(root / "codex")
+    client.write_bytes(hashlib.sha256(helper.read_bytes()).hexdigest().encode())
+    return PackageInputs(client, client, client, client, helper, None, None)
+
+
 class PackageLayoutTest(unittest.TestCase):
     def test_turnhop_package_keeps_codex_out_of_the_install_path(self) -> None:
         variant = PACKAGE_VARIANTS["turnhop"]
@@ -32,8 +41,7 @@ class PackageLayoutTest(unittest.TestCase):
             root = Path(tmp)
             package = root / "package"
             package.mkdir()
-            source = touch_executable(root / "codex")
-            inputs = PackageInputs(source, source, source, source, source, None, None)
+            inputs = turnhop_inputs(root)
             build_package_dir(package, "0.177.4-turnhop.0", variant, spec, inputs)
             validate_package_dir(package, variant, spec)
             metadata = json.loads((package / "codex-package.json").read_text())
@@ -59,7 +67,12 @@ class PackageLayoutTest(unittest.TestCase):
                 },
             )
             self.assertIn("# Turnhop", (package / "README.md").read_text())
-            for name in ("LICENSE", "NOTICE", "README.md"):
+            for name in (
+                "LICENSE", "NOTICE", "README.md", "licenses/ratatui/LICENSE",
+                "licenses/v8/LICENSE", "licenses/v8/LICENSE.v8", "licenses/rusty_v8/LICENSE",
+                "source/vendor/bubblewrap/COPYING", "source/vendor/bubblewrap/bubblewrap.c",
+                "source/Cargo.toml", "source/bwrap/build.rs", "source/bwrap/src/main.rs",
+            ):
                 self.assertTrue((package / name).read_text().strip())
             (package / "bin/codex").touch()
             with self.assertRaisesRegex(RuntimeError, "Unexpected stock executable"):
@@ -73,6 +86,31 @@ class PackageLayoutTest(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "NOTICE"):
                 validate_package_dir(package, variant, spec)
 
+    def test_turnhop_rejects_stale_binaries_and_changed_source_or_licenses(self) -> None:
+        variant = PACKAGE_VARIANTS["turnhop"]
+        spec = TARGET_SPECS["x86_64-unknown-linux-gnu"]
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            package = root / "package"
+            package.mkdir()
+            build_package_dir(package, "1.2.3", variant, spec, turnhop_inputs(root))
+            for name, error in [
+                ("bin/turnhop", "turnhop.*CODEX_BWRAP_SHA256"),
+                ("bin/codex-exec-server", "codex-exec-server.*CODEX_BWRAP_SHA256"),
+                ("codex-resources/bwrap", "CODEX_BWRAP_SHA256"),
+                ("licenses/v8/LICENSE", "licenses/v8/LICENSE"),
+                ("source/bwrap/build.rs", "source/bwrap/build.rs"),
+            ]:
+                with self.subTest(name=name):
+                    path = package / name
+                    original = path.read_bytes()
+                    path.write_bytes(b"unrelated input")
+                    try:
+                        with self.assertRaisesRegex(RuntimeError, error):
+                            validate_package_dir(package, variant, spec)
+                    finally:
+                        path.write_bytes(original)
+
     def test_turnhop_musl_archive_does_not_advertise_a_glibc_package(self) -> None:
         variant = PACKAGE_VARIANTS["turnhop"]
         spec = TARGET_SPECS["x86_64-unknown-linux-musl"]
@@ -80,8 +118,7 @@ class PackageLayoutTest(unittest.TestCase):
             root = Path(tmp)
             package = root / "package"
             package.mkdir()
-            exe = touch_executable(root / "codex")
-            inputs = PackageInputs(exe, exe, exe, exe, exe, None, None)
+            inputs = turnhop_inputs(root)
             build_package_dir(package, "1.2.3", variant, spec, inputs)
             validate_package_dir(package, variant, spec)
             self.assertFalse((package / "package.json").exists())

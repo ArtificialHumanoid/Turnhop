@@ -1,3 +1,5 @@
+// Modified by the Turnhop project from OpenAI Codex 0.177.4.
+
 use std::cmp::Reverse;
 use std::collections::HashMap;
 

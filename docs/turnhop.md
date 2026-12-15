@@ -69,3 +69,20 @@ installer. Wait for active conversations to finish before switching versions.
   `npm uninstall --global --prefix "$HOME/.local/turnhop" turnhop`.
 
 Check the version after each switch. Keep `CODEX_HOME` intact.
+
+## Third-party software
+
+Both Linux packages include the Ratatui 0.30.2 and Rusty V8 152.2.0 MIT
+licenses in `licenses/ratatui` and `licenses/rusty_v8`. The V8 license and
+accompanying notices are in `licenses/v8`.
+
+The bundled Bubblewrap helper uses the GNU Library General Public License
+version 2 or later. See `source/vendor/bubblewrap/COPYING` for the terms.
+The package includes Bubblewrap's C sources and the Codex Rust wrapper
+from [Codex 0.177.4](https://github.com/openai/codex/tree/rust-v0.177.4/codex-rs)
+with a standalone Cargo workspace. Copy `source` into a writable directory.
+On Linux with Rust (edition 2024), a C compiler, pkg-config and the libcap
+development files installed, run `cargo build --release -p codex-bwrap`
+there. Cargo may download dependencies. The result is `target/release/bwrap`.
+The client and executor check the bundled helper's SHA-256 digest. To use
+a rebuilt helper, rebuild both consumers with its digest.

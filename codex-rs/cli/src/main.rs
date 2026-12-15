@@ -1,3 +1,5 @@
+// Modified by the Turnhop project from OpenAI Codex 0.177.4.
+
 use clap::Args;
 use clap::Parser;
 use clap_complete::Shell;
