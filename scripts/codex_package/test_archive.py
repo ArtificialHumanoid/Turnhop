@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
+# Modified by the Turnhop project from OpenAI Codex.
 
 import gzip
 from pathlib import Path
 import subprocess
 import sys
+import tarfile
 import tempfile
 import unittest
 
@@ -37,6 +39,18 @@ class TarArchiveTest(unittest.TestCase):
                             )
                         )
                     self.assertEqual(streams[0], streams[1])
+
+    def test_tar_omits_build_machine_ownership(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            package = Path(temp_dir) / "package"
+            package.mkdir()
+            (package / "NOTICE").write_text("Credits", encoding="utf-8")
+            output = package.with_suffix(".tar.gz")
+            write_archive(package, output, force=False)
+            with tarfile.open(output) as archive:
+                entry = archive.getmember("NOTICE")
+                self.assertEqual((entry.uid, entry.gid), (0, 0))
+                self.assertEqual((entry.uname, entry.gname), ("", ""))
 
 
 class ResolveZstdCommandTest(unittest.TestCase):

@@ -1,5 +1,7 @@
 # Codex package builder
 
+Modified by the Turnhop project from OpenAI Codex.
+
 This package contains the implementation behind `scripts/build_codex_package.py`.
 The top-level script is the stable executable entry point; these modules keep the
 package-building logic split by responsibility.
@@ -42,15 +44,51 @@ artifacts; pass a GNU Linux target explicitly for native glibc local builds. If
 prints its path after the package is built.
 
 The `--variant` flag selects the package entrypoint. Supported variants are
-`codex` and `codex-app-server`. The `--package-version` flag sets the version in
-`codex-package.json`; it defaults to `[workspace.package].version` in
-`codex-rs/Cargo.toml`.
+`codex`, `codex-app-server` and `turnhop`. The `--package-version` flag sets
+the version in `codex-package.json`. Both Codex variants default to
+`[workspace.package].version` in `codex-rs/Cargo.toml`.
+
+### Turnhop
+
+Use `--variant turnhop` for the independent [Turnhop package](../../docs/turnhop.md).
+It builds the same Cargo target as Codex and stages it as `bin/turnhop`.
+Use the client and helpers built from the same revision of this fork.
+The default version adds `-turnhop.0` to a stable workspace version.
+If the workspace already has prerelease identifiers, it appends
+`.turnhop.0` to them. For example, `1.2.3-alpha.3` becomes
+`1.2.3-alpha.3.turnhop.0`. Build metadata stays at the end. For a second
+build on the same upstream version, increment the final Turnhop number
+and pass the full version with `--package-version`.
+Both Linux formats include the user guide, LICENSE, NOTICE, third-party
+licenses and the bundled Bubblewrap sources. Check the extracted
+entrypoint's version, help and completion output before distribution.
+
+For `x86_64-unknown-linux-gnu`, the builder also writes a native npm manifest
+from the same package version and entrypoint. Run `npm pack --ignore-scripts`
+inside the staged package directory and test the resulting local tarball
+in an empty prefix. Only `turnhop` should appear in the prefix's `bin`
+directory. The two helpers, ripgrep and bubblewrap stay inside the package.
+
+On Linux, the Turnhop builder finalizes Bubblewrap first and passes its
+SHA-256 digest to Cargo when building the client and executor. For a
+prebuilt helper, supply `--bwrap-bin` and verify its source matches the
+vendored copy. If building the client or executor separately, export
+`CODEX_BWRAP_SHA256="$(sha256sum "$bwrap" | cut -d' ' -f1)"` before their
+Cargo build, where `$bwrap` points to that exact finalized file. The builder
+checks both packaged binaries for the digest, including on cross-builds.
+
+On the target Linux host, test each extracted package from the repository
+root. This exercises both sandbox entrypoints with an intact helper and
+with a modified copy in a temporary directory.
+
+```sh
+TURNHOP_TEST_PACKAGE=/path/to/extracted python3 -m unittest scripts/codex_package/smoke_tests/test_turnhop_bwrap.py
+```
 
 ## Source-built artifacts
 
-Artifacts built from this repository are built by the package builder in one
-grouped `cargo build` command per package when they are needed and no prebuilt
-override was provided:
+The builder groups missing binaries in one `cargo build` command per package,
+except for the initial Linux Turnhop helper build described above.
 
 - all targets: the selected entrypoint, unless `--entrypoint-bin` is provided
 - all targets: `codex-code-mode-host`, unless `--code-mode-host-bin` is provided

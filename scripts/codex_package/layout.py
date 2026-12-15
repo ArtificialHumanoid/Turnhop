@@ -1,3 +1,4 @@
+# Modified by the Turnhop project from OpenAI Codex.
 """Canonical Codex package directory layout."""
 
 import json
@@ -5,12 +6,44 @@ import shutil
 import stat
 from pathlib import Path
 
+from .targets import PACKAGE_VARIANTS
 from .targets import PackageInputs
 from .targets import PackageVariant
 from .targets import TargetSpec
+from .turnhop import check_bwrap_digest
+from .turnhop import turnhop_files
 
 
 LAYOUT_VERSION = 1
+
+
+def turnhop_npm_manifest(
+    variant: PackageVariant, spec: TargetSpec, version: str
+) -> dict[str, object] | None:
+    # The preview ships native binaries directly. Only advertise the target
+    # qualified for npm, and expose the client alone on the user's PATH.
+    if variant.name != "turnhop" or spec.target != "x86_64-unknown-linux-gnu":
+        return None
+    entrypoint = f"bin/{variant.entrypoint_name(spec)}"
+    return {
+        "name": variant.name,
+        "version": version,
+        "description": "Independent terminal client based on Codex with concurrent chat switching",
+        "license": "Apache-2.0",
+        "bin": {variant.executable_stem: entrypoint},
+        "os": ["linux"],
+        "cpu": ["x64"],
+        "libc": ["glibc"],
+        "files": [
+            entrypoint,
+            "bin/codex-code-mode-host",
+            "bin/codex-exec-server",
+            "codex-package.json",
+            "codex-path/rg",
+            "codex-resources/bwrap",
+            *turnhop_files(spec),
+        ],
+    }
 
 
 def prepare_package_dir(package_dir: Path, *, force: bool) -> None:
@@ -43,6 +76,12 @@ def build_package_dir(
     bin_dir.mkdir()
     resources_dir.mkdir()
     path_dir.mkdir()
+
+    if variant.name == "turnhop":
+        for name, source in turnhop_files(spec).items():
+            dest = package_dir / name
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(source, dest)
 
     entrypoint_name = variant.entrypoint_name(spec)
     copy_executable(
@@ -90,6 +129,9 @@ def build_package_dir(
         "pathDir": "codex-path",
     }
     write_json(package_dir / "codex-package.json", metadata)
+    npm = turnhop_npm_manifest(variant, spec, version)
+    if npm is not None:
+        write_json(package_dir / "package.json", npm)
 
 
 def validate_package_dir(
@@ -138,6 +180,20 @@ def validate_package_dir(
     ]
     executable_files = list(required_files)
 
+    if variant.name == "turnhop":
+        for name, source in turnhop_files(spec).items():
+            staged = package_dir / name
+            if not staged.is_file() or staged.read_bytes() != source.read_bytes():
+                raise RuntimeError(f"Missing or inconsistent Turnhop file: {name}")
+        npm = turnhop_npm_manifest(variant, spec, metadata["version"])
+        if npm is not None:
+            manifest = package_dir / "package.json"
+            if not manifest.is_file() or json.loads(manifest.read_text()) != npm:
+                raise RuntimeError("Missing or inconsistent Turnhop package.json")
+        stock = Path("bin") / PACKAGE_VARIANTS["codex"].entrypoint_name(spec)
+        if (package_dir / stock).exists() or (package_dir / stock).is_symlink():
+            raise RuntimeError(f"Unexpected stock executable in Turnhop package: {stock}")
+
     if spec.is_linux:
         required_files.append(Path("codex-resources") / "bwrap")
         executable_files.append(Path("codex-resources") / "bwrap")
@@ -160,6 +216,9 @@ def validate_package_dir(
             path = package_dir / relative_file
             if not is_executable(path):
                 raise RuntimeError(f"Package file is not executable: {relative_file}")
+
+    if variant.name == "turnhop" and spec.is_linux:
+        check_bwrap_digest(package_dir, variant.entrypoint_name(spec))
 
 
 def copy_executable(src: Path, dest: Path, *, is_windows: bool) -> None:
