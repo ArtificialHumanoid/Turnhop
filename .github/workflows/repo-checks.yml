@@ -1,3 +1,4 @@
+# Modified by the Turnhop project from OpenAI Codex.
 name: repo-checks
 
 on:
@@ -30,6 +31,9 @@ jobs:
         uses: astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e # v10.3.2
         with:
           version: "0.13.5"
+
+      - name: Check Turnhop runner selection
+        run: uv run --no-project --with PyYAML==6.0.3 python -B .github/scripts/test_turnhop_ci.py
 
       - name: Test downstream Python release resolution
         run: python3 -m unittest discover -s .github/scripts -p 'test_resolve_python_cli_release.py'

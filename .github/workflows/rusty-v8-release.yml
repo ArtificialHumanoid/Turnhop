@@ -1,3 +1,4 @@
+# Modified by the Turnhop project from OpenAI Codex.
 name: rusty-v8-release
 
 on:
@@ -16,6 +17,8 @@ concurrency:
 
 jobs:
   metadata:
+    # Stock tags do not select a Turnhop release platform.
+    if: github.repository == 'openai/codex'
     runs-on: ubuntu-latest
     outputs:
       release_tag: ${{ steps.release_tag.outputs.release_tag }}
