@@ -1,3 +1,5 @@
+// Modified by the Turnhop project from OpenAI Codex.
+
 //! Replacement starts use server defaults and preserve the current task on failure.
 
 use super::*;
@@ -17,6 +19,14 @@ use crossterm::event::KeyCode;
 use crossterm::event::KeyEvent;
 use crossterm::event::KeyModifiers;
 use pretty_assertions::assert_eq;
+
+fn normalize_session_snapshot(text: String) -> String {
+    normalize_snapshot_paths(text).replacen(
+        &format!("(v{})", crate::version::CODEX_CLI_VERSION),
+        "(v<VERSION>)",
+        1,
+    )
+}
 
 #[tokio::test]
 async fn session_lookup_distinguishes_missing_and_unreadable_rollouts() -> color_eyre::Result<()> {
@@ -518,8 +528,8 @@ async fn cloud_fresh_session_refreshes_account_without_project_config() -> Resul
             .collect::<Vec<_>>()
             .join("\n");
         insta::allow_duplicates! {
-            insta::assert_snapshot!(normalize_snapshot_paths(history).trim(), @"
-            >_ OpenAI Codex (v0.0.0)
+            insta::assert_snapshot!(normalize_session_snapshot(history).trim(), @"
+            >_ OpenAI Codex (v<VERSION>)
                  /tmp/project
             ");
         }
@@ -926,7 +936,7 @@ async fn widget_replacement_preserves_mention_usage_with_history_disabled() -> R
     app.replace_chat_widget(ChatWidget::new_with_app_event(init));
     app.chat_widget.set_skills_from_response(skills);
     app.chat_widget.insert_str("$stat");
-    insta::assert_snapshot!(normalize_snapshot_paths(render_bottom_popup(
+    insta::assert_snapshot!(normalize_session_snapshot(render_bottom_popup(
         &app.chat_widget,
         /*width*/ 80
     )));
