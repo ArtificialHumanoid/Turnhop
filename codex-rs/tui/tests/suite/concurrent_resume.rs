@@ -350,7 +350,7 @@ async fn check_navigation(destination: Destination, switch_at: SwitchAt) -> Resu
         submit(&mut tui, "/resume Source task")?;
     } else {
         submit(&mut tui, "/agents")?;
-        tui.wait_for_screen("Command Center")?;
+        tui.wait_for_screen("Agent command center")?;
         tui.write_input(b"o")?;
         tui.wait_for_screen("Resume a previous session")?;
         select_session(&mut tui, &first, "Source task")?;
