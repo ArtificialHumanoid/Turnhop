@@ -1,0 +1,33 @@
+name: Turnhop runner selection
+
+on:
+  workflow_call:
+    inputs:
+      release_target:
+        type: string
+        default: linux
+    outputs:
+      target:
+        value: ${{ jobs.select.outputs.target }}
+      plan:
+        value: ${{ jobs.select.outputs.plan }}
+
+permissions:
+  contents: read
+
+jobs:
+  select:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      target: ${{ steps.select.outputs.target }}
+      plan: ${{ steps.select.outputs.plan }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - id: select
+        env:
+          RELEASE_TARGET: ${{ inputs.release_target }}
+        run: python3 .github/scripts/turnhop_ci.py
