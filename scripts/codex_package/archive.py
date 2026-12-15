@@ -1,3 +1,4 @@
+# Modified by the Turnhop project from OpenAI Codex.
 """Archive writers for canonical Codex package directories."""
 
 import shutil
@@ -71,6 +72,11 @@ def archive_format_for_path(path: Path) -> str:
 def write_tar_archive(
     package_dir: Path, archive_path: Path, *, mode: str, fast_compression: bool = False
 ) -> None:
+    def omit_local_owner(entry: tarfile.TarInfo) -> tarfile.TarInfo:
+        entry.uid = entry.gid = 0
+        entry.uname = entry.gname = ""
+        return entry
+
     gzip_level = 1 if fast_compression else 6
     options = {"compresslevel": gzip_level} if mode == "w:gz" else {}
     with tarfile.open(archive_path, mode, **options) as archive:
@@ -79,6 +85,7 @@ def write_tar_archive(
                 path,
                 arcname=path.relative_to(package_dir),
                 recursive=False,
+                filter=omit_local_owner,
             )
 
 

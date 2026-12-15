@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
+# Modified by the Turnhop project from OpenAI Codex.
 
 from pathlib import Path
+import hashlib
 import os
 import sys
 import tempfile
@@ -16,6 +18,101 @@ from codex_package.targets import TARGET_SPECS
 
 
 class SourceBinariesForTargetTest(unittest.TestCase):
+    def test_turnhop_collects_the_shared_codex_target_before_renaming(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            entrypoint = touch_file(root / "codex")
+            helper = touch_file(root / "helper")
+            with (
+                patch("codex_package.cargo.cargo_profile_output_dir", return_value=root),
+                patch("codex_package.cargo.subprocess.run") as cargo,
+            ):
+                outputs = build_source_binaries(
+                    TARGET_SPECS["x86_64-unknown-linux-gnu"],
+                    PACKAGE_VARIANTS["turnhop"],
+                    cargo="cargo",
+                    profile="release",
+                    entrypoint_bin=None,
+                    code_mode_host_bin=helper,
+                    exec_server_bin=helper,
+                    bwrap_bin=helper,
+                    codex_command_runner_bin=None,
+                    codex_windows_sandbox_setup_bin=None,
+                )
+            self.assertEqual(cargo.call_args.args[0][-2:], ["--bin", "codex"])
+            self.assertEqual(
+                cargo.call_args.kwargs["env"]["CODEX_BWRAP_SHA256"],
+                hashlib.sha256(helper.read_bytes()).hexdigest(),
+            )
+            self.assertEqual(outputs.entrypoint_bin, entrypoint)
+
+    def test_turnhop_builds_bwrap_before_pinning_both_consumers(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            bwrap = root / "bwrap"
+            touch_file(root / "codex")
+            touch_file(root / "codex-exec-server")
+            touch_file(root / "codex-code-mode-host")
+
+            def build(cmd, **kwargs):
+                if "bwrap" in cmd:
+                    bwrap.write_bytes(b"final helper")
+
+            with (
+                patch.dict(os.environ, CODEX_BWRAP_SHA256="stale"),
+                patch("codex_package.cargo.cargo_profile_output_dir", return_value=root),
+                patch(
+                    "codex_package.cargo.cargo_v8_env",
+                    return_value={"V8": "ok"},
+                ),
+                patch("codex_package.cargo.subprocess.run", side_effect=build) as cargo,
+            ):
+                outputs = build_source_binaries(
+                    TARGET_SPECS["x86_64-unknown-linux-gnu"],
+                    PACKAGE_VARIANTS["turnhop"],
+                    cargo="cargo",
+                    profile="release",
+                    entrypoint_bin=None,
+                    code_mode_host_bin=None,
+                    exec_server_bin=None,
+                    bwrap_bin=None,
+                    codex_command_runner_bin=None,
+                    codex_windows_sandbox_setup_bin=None,
+                )
+            helper, consumers = cargo.call_args_list
+            self.assertIn("bwrap", helper.args[0])
+            self.assertNotIn("bwrap", consumers.args[0])
+            self.assertIn("codex", consumers.args[0])
+            self.assertIn("codex-exec-server", consumers.args[0])
+            env = consumers.kwargs["env"]
+            self.assertEqual(env["V8"], "ok")
+            self.assertEqual(
+                env["CODEX_BWRAP_SHA256"], hashlib.sha256(b"final helper").hexdigest()
+            )
+            self.assertEqual(outputs.bwrap_bin, bwrap)
+
+    def test_turnhop_cannot_ship_stub_or_unrelated_bwrap_sources(self) -> None:
+        for key in ("CODEX_SKIP_BWRAP_BUILD", "CODEX_BWRAP_SOURCE_DIR"):
+            with (
+                self.subTest(key=key),
+                patch.dict(os.environ, {key: "override"}),
+                patch("codex_package.cargo.subprocess.run") as cargo,
+                self.assertRaisesRegex(RuntimeError, key),
+            ):
+                build_source_binaries(
+                    TARGET_SPECS["x86_64-unknown-linux-gnu"],
+                    PACKAGE_VARIANTS["turnhop"],
+                    cargo="cargo",
+                    profile="release",
+                    entrypoint_bin=Path("codex"),
+                    code_mode_host_bin=Path("host"),
+                    exec_server_bin=Path("executor"),
+                    bwrap_bin=None,
+                    codex_command_runner_bin=None,
+                    codex_windows_sandbox_setup_bin=None,
+                )
+            cargo.assert_not_called()
+
     def test_macos_package_with_prebuilt_entrypoint_builds_nothing(self) -> None:
         self.assertEqual(
             source_binaries_for_target(

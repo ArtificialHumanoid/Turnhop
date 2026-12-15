@@ -1,3 +1,4 @@
+# Modified by the Turnhop project from OpenAI Codex.
 """Supported package targets and default binary discovery."""
 
 import os
@@ -53,6 +54,11 @@ class PackageInputs:
 
 
 PACKAGE_VARIANTS: dict[str, PackageVariant] = {
+    "turnhop": PackageVariant(
+        name="turnhop",
+        cargo_bin="codex",
+        executable_stem="turnhop",
+    ),
     "codex": PackageVariant(
         name="codex",
         cargo_bin="codex",

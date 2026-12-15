@@ -1,3 +1,4 @@
+# Modified by the Turnhop project from OpenAI Codex.
 """Command-line interface for building Codex package directories."""
 
 import argparse
@@ -19,6 +20,8 @@ from .targets import default_target
 from .targets import resolve_input_path
 from .version import read_workspace_version
 
+
+TURNHOP_INITIAL_REVISION = "turnhop.0"
 
 # Release pipelines run this builder with system Python, so avoid new dependencies.
 SEMVER_PATTERN = re.compile(
@@ -45,7 +48,17 @@ def parse_package_version(value: str) -> str:
 
 
 def parse_args() -> argparse.Namespace:
-    return create_parser().parse_args()
+    args = create_parser().parse_args()
+    if args.package_version is None:
+        args.package_version = read_workspace_version()
+        if args.variant == "turnhop":
+            # Keep upstream prerelease numbers numeric and build metadata last.
+            version, plus, build = args.package_version.partition("+")
+            separator = "." if "-" in version else "-"
+            args.package_version = (
+                f"{version}{separator}{TURNHOP_INITIAL_REVISION}{plus}{build}"
+            )
+    return args
 
 
 def create_parser() -> argparse.ArgumentParser:
@@ -71,8 +84,11 @@ def create_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--package-version",
         type=parse_package_version,
-        default=read_workspace_version(),
-        help="Semantic version to record in codex-package.json.",
+        help=(
+            "Package version. Defaults to the workspace version. "
+            f"Turnhop adds -{TURNHOP_INITIAL_REVISION} on stable or "
+            f".{TURNHOP_INITIAL_REVISION} on a prerelease."
+        ),
     )
     parser.add_argument(
         "--package-dir",
