@@ -3629,6 +3629,7 @@ async fn resume_test_sessions(
         .with_extra_config("[tui]\nresume_cwd = \"current\"")
         .write(app.config.codex_home.as_path())?;
     let server = Box::pin(crate::start_embedded_app_server_for_picker(&app.config)).await?;
+    // Startup binds the displayed backend before any thread can be parked.
     app.bind_test_backend(server.backend_id());
     let saved_target = |timestamp: &str, name: &str| -> Result<SessionTarget> {
         let id = app_test_support::create_fake_rollout(
@@ -3711,8 +3712,6 @@ async fn check_navigation_before_turn_started(navigation: PendingNavigation) -> 
     let (mut app, mut events, _ops) = Box::pin(make_test_app_with_channels()).await;
     let (mut server, [first, second]) =
         Box::pin(resume_test_sessions(&mut app, model.uri())).await?;
-    // Startup binds the displayed backend before any thread can be parked.
-    app.app_server_backend_id = Some(server.backend_id());
     let mut tui = crate::tui::test_support::make_test_tui()?;
     Box::pin(app.resume_target_session(&mut tui, &mut server, first.clone())).await?;
     while let Ok(event) = events.try_recv() {
