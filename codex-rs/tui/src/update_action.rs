@@ -1,3 +1,5 @@
+// Modified by the Turnhop project from OpenAI Codex.
+
 #[cfg(any(not(debug_assertions), test))]
 use codex_install_context::InstallContext;
 #[cfg(any(not(debug_assertions), test))]
@@ -81,6 +83,9 @@ impl UpdateAction {
 
 #[cfg(not(debug_assertions))]
 pub fn get_update_action() -> Option<UpdateAction> {
+    if crate::turnhop_version().is_some() {
+        return None;
+    }
     UpdateAction::from_install_context(InstallContext::current())
 }
 

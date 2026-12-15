@@ -1,3 +1,5 @@
+// Modified by the Turnhop project from OpenAI Codex.
+
 use clap::Args;
 use clap::FromArgMatches;
 use clap::Parser;
@@ -167,9 +169,10 @@ fn mark_tui_args(cmd: clap::Command) -> clap::Command {
         arg.conflicts_with("approval_policy")
     })
     .mut_arg("auto_review", |arg| {
-        arg.conflicts_with("approval_policy").help(
+        arg.conflicts_with("approval_policy").help(format!(
             "Route approval requests through automatic review using the workspace-write sandbox. \
-             Applies to the initial conversation only. With `codex agents`, applies throughout the session.",
-        )
+             Applies to the initial conversation only. With `{} agents`, applies throughout the session.",
+            crate::version::command_name(),
+        ))
     })
 }

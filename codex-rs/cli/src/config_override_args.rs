@@ -1,3 +1,5 @@
+// Modified by the Turnhop project from OpenAI Codex.
+
 //! Collect explicit config arguments in order before expanding root launch flags.
 
 use crate::MultitoolCli;
@@ -9,11 +11,34 @@ use codex_utils_cli::CliConfigOverrides;
 use codex_utils_cli::collect_config_overrides;
 use std::ffi::OsString;
 
+pub(super) fn cli_command() -> clap::Command {
+    command_for_package(codex_tui::turnhop_version())
+}
+
+fn command_for_package(turnhop_version: Option<&'static str>) -> clap::Command {
+    let cli = MultitoolCli::command();
+    let Some(version) = turnhop_version else {
+        return cli;
+    };
+    cli.name("turnhop")
+        .bin_name("turnhop")
+        .version(version)
+        .about("Turnhop, an independent terminal client based on Codex")
+        .long_about(
+            "Turnhop, an independent terminal client based on Codex. \
+             Use /resume or /new while a turn continues in the background.",
+        )
+        .override_usage("turnhop [OPTIONS] [PROMPT]\n       turnhop [OPTIONS] <COMMAND> [ARGS]")
+        .mut_subcommand("update", |cmd| {
+            cmd.about("Show manual Turnhop update instructions")
+        })
+}
+
 pub(super) fn try_parse_from(
     args: impl IntoIterator<Item = impl Into<OsString>>,
 ) -> Result<MultitoolCli, clap::Error> {
     let args: Vec<OsString> = args.into_iter().map(Into::into).collect();
-    let mut command = MultitoolCli::command();
+    let mut command = cli_command();
     // A retired command can otherwise become a prompt, even in `cloud exec work`.
     // Let clap distinguish root prompts from option values and subcommand arguments.
     for (index, arg) in args
@@ -44,7 +69,7 @@ pub(super) fn try_parse_from(
     }
 
     // Keep child copies unchanged: dispatch merges apply them after feature overrides.
-    cli.config_overrides = collect_config_overrides(MultitoolCli::command(), args)?;
+    cli.config_overrides = collect_config_overrides(cli_command(), args)?;
     Ok(cli)
 }
 

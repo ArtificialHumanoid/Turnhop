@@ -82,7 +82,7 @@ fn select_session(terminal: &mut PtyCodex, id: &str, label: &str) -> Result<()> 
     terminal.wait_for_screen(&format!("Search: {id}"))?;
     terminal.wait_for_screen(label)?;
     terminal.write_input(b"\r")?;
-    terminal.wait_for_screen("OpenAI Codex")
+    terminal.wait_for_session_title()
 }
 
 // The server can admit the turn before the TUI sees turn/started. Hold that
@@ -172,7 +172,7 @@ fn resume_saved(tui: &mut PtyCodex, second: &str, switch_at: SwitchAt) -> Result
         select_session(tui, second, "Second saved conversation")?;
     } else {
         tui.write_input(b"\x1b")?;
-        tui.wait_for_screen("OpenAI Codex")?;
+        tui.wait_for_session_title()?;
         tui.wait_for_screen("First thread is working.")?;
         submit(tui, &format!("/resume {second}"))?;
     }
