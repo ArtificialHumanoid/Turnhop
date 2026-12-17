@@ -22,6 +22,8 @@ from codex_package.targets import PACKAGE_VARIANTS
 from codex_package.targets import PackageInputs
 from codex_package.targets import TARGET_SPECS
 from codex_package.targets import default_target
+from codex_package.turnhop import turnhop_files
+from codex_package.version import read_workspace_version
 
 
 def turnhop_inputs(root: Path) -> PackageInputs:
@@ -110,6 +112,12 @@ class PackageLayoutTest(unittest.TestCase):
                             validate_package_dir(package, variant, spec)
                     finally:
                         path.write_bytes(original)
+
+    def test_bundled_bwrap_workspace_carries_the_codex_version(self) -> None:
+        # The shipped bwrap crate inherits its version from this manifest.
+        spec = TARGET_SPECS["x86_64-unknown-linux-gnu"]
+        manifest = turnhop_files(spec)["source/Cargo.toml"].read_text()
+        self.assertIn(f'version = "{read_workspace_version()}"', manifest.splitlines())
 
     def test_turnhop_musl_archive_does_not_advertise_a_glibc_package(self) -> None:
         variant = PACKAGE_VARIANTS["turnhop"]
