@@ -1,81 +1,66 @@
-<p align="center"><strong>Codex CLI</strong> is a coding agent from OpenAI that runs locally on your computer.
-<p align="center">
-  <img src="https://github.com/openai/codex/blob/main/.github/codex-cli-splash.png" alt="Codex CLI splash" width="80%" />
-</p>
-</br>
-If you want Codex in your code editor (VS Code, Cursor, Windsurf), <a href="https://developers.openai.com/codex/ide">install in your IDE.</a>
-</br>If you want the desktop app experience, run <code>codex app</code> or visit <a href="https://chatgpt.com/codex?app-landing-page=true">the Codex App page</a>.
-</br>If you are looking for the <em>cloud-based agent</em> from OpenAI, <strong>Codex Web</strong>, go to <a href="https://chatgpt.com/codex">chatgpt.com/codex</a>.</p>
+# Turnhop
 
----
+**Switch chats in one terminal while work continues in the background.**
 
-## Quickstart
+Turnhop is an independent terminal client based on [OpenAI Codex 0.178.0](https://github.com/openai/codex/releases/tag/rust-v0.178.0).
+It runs as `turnhop` alongside your existing `codex` command.
+OpenAI does not publish or support Turnhop.
 
-### Installing and running Codex CLI
+[Download the Linux x64 preview](https://github.com/ArtificialHumanoid/Turnhop/releases/tag/v0.178.0-turnhop.0) · [Read the guide](docs/turnhop.md)
 
-Run the following on Mac or Linux to install Codex CLI:
+## Try it in one terminal
 
-```shell
-curl -fsSL https://chatgpt.com/codex/install.sh | sh
+1. Ask Turnhop to run your test suite.
+2. While the tests run, type `/new` to start a separate chat about the code.
+   If prompted, choose **Use current Git worktree**.
+3. Type `/resume` and select the first chat to check progress or read the result.
+   If you know its name or ID, use `/resume <id-or-name>` to go straight there.
+
+Keep Turnhop open while work runs in the background. Chats in the same
+worktree share files. Creating a new Git worktree requires an idle chat.
+
+## How Turnhop compares with Codex
+
+| In the terminal | Codex 0.178.0 | Turnhop 0.178.0-turnhop.0 |
+| --- | --- | --- |
+| Open the picker while a reply is pending or streaming | Enter `/agents`, then [press `o`](https://github.com/openai/codex/blob/rust-v0.178.0/codex-rs/tui/src/app/agents_overview_tests.rs#L3278-L3291). | Enter `/resume` directly. |
+| Switch by name or ID while a reply is pending or streaming | [`/resume` is blocked](https://github.com/openai/codex/blob/rust-v0.178.0/codex-rs/tui/src/chatwidget/slash_dispatch.rs#L230-L251). | Enter `/resume <id-or-name>`. |
+| Open the picker from a side conversation | [`/resume` is unavailable](https://github.com/openai/codex/blob/rust-v0.178.0/codex-rs/tui/src/slash_command.rs#L210-L231). | Enter `/resume` from the side conversation. |
+| Start a chat after sending a prompt | `/new` works while the prompt is pending, then [becomes unavailable](https://github.com/openai/codex/blob/rust-v0.178.0/codex-rs/tui/src/slash_command.rs#L270-L294) while the reply streams. | `/new` works in both cases in the current worktree. |
+
+Turnhop’s `/resume` addresses the request in
+[Codex #34279](https://github.com/openai/codex/issues/34279) to switch chats
+without canceling work. It keeps the existing picker.
+[Codex #6500](https://github.com/openai/codex/issues/6500) describes the
+broader goal of creating and switching chats in one terminal.
+
+The [terminal tests](codex-rs/tui/tests/suite/concurrent_resume.rs) exercise
+`/resume` and `/new` before and during a reply. They check that the result
+appears in the original chat and that each chat keeps its own approval policy
+and sandbox.
+
+## Run the Linux x64 preview
+
+Tested on Ubuntu 24.04 x86-64 with glibc 2.39 and OpenSSL 3.
+Download the [standalone archive](https://github.com/ArtificialHumanoid/Turnhop/releases/download/v0.178.0-turnhop.0/turnhop-0.178.0-turnhop.0-x86_64-unknown-linux-gnu.tar.gz)
+and its [SHA-256 checksum](https://github.com/ArtificialHumanoid/Turnhop/releases/download/v0.178.0-turnhop.0/turnhop-0.178.0-turnhop.0-x86_64-unknown-linux-gnu.tar.gz.sha256)
+into an empty directory. Run these commands there.
+
+```sh
+sha256sum --check turnhop-0.178.0-turnhop.0-x86_64-unknown-linux-gnu.tar.gz.sha256 &&
+  tar -xzf turnhop-0.178.0-turnhop.0-x86_64-unknown-linux-gnu.tar.gz &&
+  ./bin/turnhop --version
 ```
 
-Run the following on Windows to install Codex CLI:
+Run `./bin/turnhop` to start. Keep the extracted files together.
 
-```shell
-powershell -ExecutionPolicy ByPass -c "irm https://chatgpt.com/codex/install.ps1 | iex"
-```
+**Turnhop shares settings, credentials and chat history with Codex by default.**
+To try it separately, set `CODEX_HOME` to an existing empty directory before
+launch. The [Turnhop guide](docs/turnhop.md) covers the local npm package,
+server selection, updates, rollback and removal.
 
-The standalone installers download from `https://releases.openai.com/codex` by default and fall back to GitHub Releases if a metadata or asset download is unavailable. To force GitHub Releases, set `CODEX_INSTALLER_USE_RELEASES_OPENAI_COM` to `false` (`0` and `no` are also accepted):
+## License and credits
 
-```shell
-curl -fsSL https://chatgpt.com/codex/install.sh | CODEX_INSTALLER_USE_RELEASES_OPENAI_COM=false sh
-```
-
-```powershell
-$env:CODEX_INSTALLER_USE_RELEASES_OPENAI_COM='false'; irm https://chatgpt.com/codex/install.ps1 | iex
-```
-
-Codex CLI can also be installed via the following package managers:
-
-```shell
-# Install using npm
-npm install -g @openai/codex
-```
-
-```shell
-# Install using Homebrew
-brew install --cask codex
-```
-
-Then simply run `codex` to get started.
-
-<details>
-<summary>You can also go to the <a href="https://github.com/openai/codex/releases/latest">latest GitHub Release</a> and download the appropriate binary for your platform.</summary>
-
-Each GitHub Release contains many executables, but in practice, you likely want one of these:
-
-- macOS
-  - Apple Silicon/arm64: `codex-aarch64-apple-darwin.tar.gz`
-  - x86_64 (older Mac hardware): `codex-x86_64-apple-darwin.tar.gz`
-- Linux
-  - x86_64: `codex-x86_64-unknown-linux-musl.tar.gz`
-  - arm64: `codex-aarch64-unknown-linux-musl.tar.gz`
-
-Each archive contains a single entry with the platform baked into the name (e.g., `codex-x86_64-unknown-linux-musl`), so you likely want to rename it to `codex` after extracting it.
-
-</details>
-
-### Using Codex with your ChatGPT plan
-
-Run `codex` and select **Sign in with ChatGPT**. We recommend signing into your ChatGPT account to use Codex as part of your Plus, Pro, Business, Edu, or Enterprise plan. [Learn more about what's included in your ChatGPT plan](https://help.openai.com/en/articles/11369540-codex-in-chatgpt).
-
-You can also use Codex with an API key, but this requires [additional setup](https://developers.openai.com/codex/auth#sign-in-with-an-api-key).
-
-## Docs
-
-- [**Codex Documentation**](https://developers.openai.com/codex)
-- [**Contributing**](./docs/contributing.md)
-- [**Installing & building**](./docs/install.md)
-- [**Open source fund**](./docs/open-source-fund.md)
-
-This repository is licensed under the [Apache-2.0 License](LICENSE).
+This README was modified by the Turnhop project from OpenAI Codex 0.178.0.
+See the [Apache 2.0 license](LICENSE), [upstream credits](NOTICE) and
+[third-party notices](docs/turnhop.md#third-party-software).
