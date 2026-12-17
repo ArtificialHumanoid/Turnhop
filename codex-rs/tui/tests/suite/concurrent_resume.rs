@@ -7,8 +7,15 @@ use anyhow::Result;
 use anyhow::ensure;
 use codex_app_server_protocol::JSONRPCMessage;
 use codex_protocol::ThreadId;
+use codex_protocol::models::ActivePermissionProfile;
+use codex_protocol::models::PermissionProfile;
+use codex_protocol::protocol::AskForApproval;
 use codex_protocol::protocol::EventMsg;
+use codex_protocol::protocol::SandboxPolicy;
+use codex_protocol::protocol::TurnContextItem;
+use codex_rollout::RolloutItem;
 use codex_rollout::RolloutRecorder;
+use codex_rollout::find_thread_path_by_id_str;
 use core_test_support::responses;
 use core_test_support::streaming_sse::StreamingSseChunk;
 use core_test_support::streaming_sse::start_streaming_sse_server;
@@ -26,7 +33,63 @@ use tokio::net::UnixStream;
 use tokio::sync::oneshot;
 use tokio_tungstenite::tungstenite::Message;
 
-fn saved_session(home: &Path, cwd: &Path, timestamp: &str, preview: &str) -> Result<String> {
+/// Sandbox that a turn's permission profile amounts to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Sandbox {
+    ReadOnly,
+    Workspace,
+    FullAccess,
+}
+
+impl Sandbox {
+    /// Built-in profile that selects this sandbox.
+    fn profile_id(self) -> &'static str {
+        match self {
+            Self::ReadOnly => ":read-only",
+            Self::Workspace => ":workspace",
+            Self::FullAccess => ":danger-full-access",
+        }
+    }
+
+    fn profile(self) -> PermissionProfile {
+        match self {
+            Self::ReadOnly => PermissionProfile::read_only(),
+            Self::Workspace => PermissionProfile::workspace_write(),
+            Self::FullAccess => PermissionProfile::Disabled,
+        }
+    }
+
+    // A server on the other end of a socket records a new conversation's profile without
+    // its name, so compare what the profile allows.
+    fn recorded(turn: &TurnContextItem) -> Result<Self> {
+        match turn
+            .permission_profile
+            .to_legacy_sandbox_policy(turn.cwd.as_path())?
+        {
+            SandboxPolicy::ReadOnly { .. } => Ok(Self::ReadOnly),
+            SandboxPolicy::WorkspaceWrite { .. } => Ok(Self::Workspace),
+            SandboxPolicy::DangerFullAccess => Ok(Self::FullAccess),
+            policy => anyhow::bail!("unexpected sandbox {policy:?}"),
+        }
+    }
+}
+
+/// Approval policy and sandbox recorded with a turn.
+type Permissions = (AskForApproval, Sandbox);
+
+// Both values differ between the conversations, so a switch that carries over or drops
+// either one changes what the next turn records.
+const CONFIGURED: Permissions = (AskForApproval::OnRequest, Sandbox::Workspace);
+const FIRST: Permissions = (AskForApproval::UnlessTrusted, Sandbox::ReadOnly);
+const SECOND: Permissions = (AskForApproval::Never, Sandbox::FullAccess);
+
+fn saved_session(
+    home: &Path,
+    cwd: &Path,
+    timestamp: &str,
+    preview: &str,
+    (approval_policy, sandbox): Permissions,
+) -> Result<String> {
     let id = app_test_support::create_fake_rollout(
         home,
         timestamp,
@@ -41,8 +104,58 @@ fn saved_session(home: &Path, cwd: &Path, timestamp: &str, preview: &str) -> Res
     let (header, history) = rollout.split_once('\n').context("missing rollout header")?;
     let mut header: serde_json::Value = serde_json::from_str(header)?;
     header["payload"]["cwd"] = serde_json::json!(cwd);
-    fs::write(path, format!("{header}\n{history}"))?;
+    let turn = serde_json::json!({
+        "timestamp": header["timestamp"],
+        "type": "turn_context",
+        "payload": {
+            "cwd": cwd,
+            "approval_policy": approval_policy,
+            "permission_profile": sandbox.profile(),
+            "active_permission_profile": ActivePermissionProfile::new(sandbox.profile_id()),
+            "model": "gpt-5.6-terra",
+        },
+    });
+    fs::write(path, format!("{header}\n{}\n{turn}\n", history.trim_end()))?;
     Ok(id)
+}
+
+/// Checks the permissions recorded with every turn of a conversation, oldest first.
+async fn expect_permissions(
+    home: &Path,
+    id: &str,
+    permissions: Permissions,
+    turns: usize,
+) -> Result<()> {
+    let path = find_thread_path_by_id_str(home, id, /*state_db_ctx*/ None)
+        .await?
+        .context("missing rollout")?;
+    let recorded = tokio::time::timeout(Duration::from_secs(/*secs*/ 10), async {
+        loop {
+            let (items, _, _) = RolloutRecorder::load_rollout_items(&path).await?;
+            let recorded = items
+                .iter()
+                .filter_map(|item| match item {
+                    RolloutItem::TurnContext(turn) => {
+                        Some(Sandbox::recorded(turn).map(|sandbox| (turn.approval_policy, sandbox)))
+                    }
+                    _ => None,
+                })
+                .collect::<Result<Vec<_>>>()?;
+            // The reply can be on the screen before its turn has been written.
+            if recorded.len() >= turns {
+                return anyhow::Ok(recorded);
+            }
+            tokio::time::sleep(Duration::from_millis(/*millis*/ 20)).await;
+        }
+    })
+    .await
+    .with_context(|| format!("fewer than {turns} turns recorded for {id}"))??;
+    assert_eq!(
+        recorded,
+        vec![permissions; turns],
+        "permissions changed by switching conversations"
+    );
+    Ok(())
 }
 
 fn compose(terminal: &mut PtyCodex, text: &str) -> Result<()> {
@@ -152,6 +265,18 @@ async fn new_starts_in_current_worktree_during_a_live_turn() -> Result<()> {
     check_navigation(Destination::New, SwitchAt::Streaming).await
 }
 
+// Stock Codex also allows a switch between two turns. These cases pin down the permissions
+// that the switches during a turn have to keep.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn resume_switches_between_turns_and_keeps_each_conversations_permissions() -> Result<()> {
+    check_navigation(Destination::Saved, SwitchAt::Idle).await
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn new_starts_between_turns_with_the_configured_permissions() -> Result<()> {
+    check_navigation(Destination::New, SwitchAt::Idle).await
+}
+
 #[derive(PartialEq, Eq)]
 enum Destination {
     Saved,
@@ -162,19 +287,38 @@ enum Destination {
 enum SwitchAt {
     PendingStart,
     Streaming,
+    Idle,
+}
+
+fn wait_until_idle(tui: &mut PtyCodex) -> Result<()> {
+    let deadline = Instant::now() + Duration::from_secs(/*secs*/ 30);
+    // The status row offers to interrupt for as long as the turn runs.
+    while tui.screen_contains("to interrupt)") {
+        ensure!(
+            Instant::now() < deadline,
+            "turn still running: {}",
+            tui.screen_contents()
+        );
+        tui.read_output(Duration::from_millis(/*millis*/ 50))?;
+        tui.ensure_running()?;
+    }
+    Ok(())
 }
 
 fn resume_saved(tui: &mut PtyCodex, second: &str, switch_at: SwitchAt) -> Result<()> {
     submit(tui, "/resume")?;
     tui.wait_for_screen("Resume a previous session")?;
     tui.wait_for_screen("Second saved conversation")?;
-    if switch_at == SwitchAt::PendingStart {
-        select_session(tui, second, "Second saved conversation")?;
-    } else {
-        tui.write_input(b"\x1b")?;
-        tui.wait_for_session_title()?;
-        tui.wait_for_screen("First thread is working.")?;
-        submit(tui, &format!("/resume {second}"))?;
+    match switch_at {
+        SwitchAt::PendingStart | SwitchAt::Idle => {
+            select_session(tui, second, "Second saved conversation")?
+        }
+        SwitchAt::Streaming => {
+            tui.write_input(b"\x1b")?;
+            tui.wait_for_session_title()?;
+            tui.wait_for_screen("First thread is working.")?;
+            submit(tui, &format!("/resume {second}"))?;
+        }
     }
     tui.wait_for_screen("Second saved conversation")?;
     ensure!(
@@ -184,9 +328,9 @@ fn resume_saved(tui: &mut PtyCodex, second: &str, switch_at: SwitchAt) -> Result
     Ok(())
 }
 
-fn start_new(tui: &mut PtyCodex, first: &str, switch_at: SwitchAt) -> Result<()> {
+fn start_new(tui: &mut PtyCodex, first: &str, switch_at: SwitchAt) -> Result<String> {
     match switch_at {
-        SwitchAt::PendingStart => submit(tui, "/new")?,
+        SwitchAt::PendingStart | SwitchAt::Idle => submit(tui, "/new")?,
         SwitchAt::Streaming => {
             submit(tui, "/new")?;
             tui.wait_for_screen("Use current Git worktree")?;
@@ -205,11 +349,11 @@ fn start_new(tui: &mut PtyCodex, first: &str, switch_at: SwitchAt) -> Result<()>
         tui.ensure_running()?;
         let screen = tui.screen_contents();
         if !screen.contains(first)
-            && screen
+            && let Some(id) = screen
                 .split_whitespace()
-                .any(|word| ThreadId::from_string(word).is_ok())
+                .find(|word| ThreadId::from_string(word).is_ok())
         {
-            return Ok(());
+            return Ok(id.to_string());
         }
         ensure!(
             Instant::now() < deadline,
@@ -233,8 +377,20 @@ async fn check_navigation(destination: Destination, switch_at: SwitchAt) -> Resu
         ensure!(status.success(), "initialize test repository");
     }
     let home = tempfile::tempdir_in("/tmp")?;
-    write_test_config(home.path(), &cwd)?;
+    let codex_home = home.path().to_path_buf();
+    write_test_config(&codex_home, &cwd)?;
+    let config_path = codex_home.join("config.toml");
+    let (approval_policy, sandbox) = CONFIGURED;
+    fs::write(
+        &config_path,
+        format!(
+            "approval_policy = '{approval_policy}'\ndefault_permissions = '{}'\n{}",
+            sandbox.profile_id(),
+            fs::read_to_string(&config_path)?
+        ),
+    )?;
     let (release, gate) = oneshot::channel();
+    let mut release = Some(release);
     let (model, _completions) = start_streaming_sse_server(vec![
         vec![
             StreamingSseChunk {
@@ -274,22 +430,27 @@ async fn check_navigation(destination: Destination, switch_at: SwitchAt) -> Resu
         }],
     ])
     .await;
-    let mut config = fs::OpenOptions::new()
-        .append(true)
-        .open(home.path().join("config.toml"))?;
+    let mut config = fs::OpenOptions::new().append(true).open(&config_path)?;
     writeln!(
         config,
         "[model_providers.resume-test]\nname = 'Resume test'\nbase_url = '{}/v1'\nwire_api = 'responses'\nrequires_openai_auth = false\nsupports_websockets = false\n[tui]\nresume_cwd = 'current'\nstatus_line = ['thread-name', 'thread-id']",
         model.uri()
     )?;
     let timestamp = "2025-01-05T12-00-00";
-    let first = saved_session(home.path(), &cwd, timestamp, "First saved conversation")?;
+    let first = saved_session(
+        home.path(),
+        &cwd,
+        timestamp,
+        "First saved conversation",
+        FIRST,
+    )?;
     let first_rollout = app_test_support::rollout_path(home.path(), timestamp, &first);
     let second = saved_session(
         home.path(),
         &cwd,
         "2025-01-05T13-00-00",
         "Second saved conversation",
+        SECOND,
     )?;
     let (held, start) = oneshot::channel();
     let (deliver, resume) = oneshot::channel();
@@ -326,11 +487,26 @@ async fn check_navigation(destination: Destination, switch_at: SwitchAt) -> Resu
         tui.wait_for_screen("First thread is working.")?;
     }
     tokio::time::timeout(timeout, model.wait_for_request_count(/*count*/ 1)).await?;
-
-    match destination {
-        Destination::Saved => resume_saved(&mut tui, &second, switch_at)?,
-        Destination::New => start_new(&mut tui, &first, switch_at)?,
+    if switch_at == SwitchAt::Idle {
+        release
+            .take()
+            .context("model response already released")?
+            .send(())
+            .expect("model response still pending");
+        tokio::time::timeout(timeout, wait_for_completion(&first_rollout))
+            .await
+            .context("first turn did not complete")??;
+        tui.wait_for_screen("First thread finished in the background.")?;
+        wait_until_idle(&mut tui)?;
     }
+
+    let other = match destination {
+        Destination::Saved => {
+            resume_saved(&mut tui, &second, switch_at)?;
+            second
+        }
+        Destination::New => start_new(&mut tui, &first, switch_at)?,
+    };
     if switch_at == SwitchAt::PendingStart {
         deliver.send(()).expect("release turn notifications");
     }
@@ -341,12 +517,16 @@ async fn check_navigation(destination: Destination, switch_at: SwitchAt) -> Resu
         send_prompt(&mut tui, "Destination task", other_prompt)?;
     }
     tui.wait_for_screen("Second thread replied.")?;
-    release.send(()).expect("model response still pending");
+    if let Some(release) = release.take() {
+        release.send(()).expect("model response still pending");
+    }
     tokio::time::timeout(timeout, wait_for_completion(&first_rollout))
         .await
         .context("first turn did not complete while on the second thread")??;
     tui.wait_for_screen("Destination task")?;
-    if switch_at == SwitchAt::PendingStart {
+    if switch_at != SwitchAt::Streaming {
+        // Stock Codex allows this way back once the reply here has finished.
+        wait_until_idle(&mut tui)?;
         submit(&mut tui, "/resume Source task")?;
     } else {
         submit(&mut tui, "/agents")?;
@@ -388,6 +568,14 @@ async fn check_navigation(destination: Destination, switch_at: SwitchAt) -> Resu
             assert_eq!(count("Second saved conversation"), 0);
         }
     }
+    // Each saved history starts with one turn. The first conversation took two more and the
+    // other one took one more.
+    expect_permissions(&codex_home, &first, FIRST, /*turns*/ 3).await?;
+    let (permissions, turns) = match destination {
+        Destination::Saved => (SECOND, 2),
+        Destination::New => (CONFIGURED, 1),
+    };
+    expect_permissions(&codex_home, &other, permissions, turns).await?;
     if let Some(mut server) = server {
         server.kill().await?;
     }
