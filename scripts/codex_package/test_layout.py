@@ -70,7 +70,8 @@ class PackageLayoutTest(unittest.TestCase):
             )
             self.assertIn("# Turnhop", (package / "README.md").read_text())
             for name in (
-                "LICENSE", "NOTICE", "README.md", "licenses/ratatui/LICENSE",
+                "LICENSE", "NOTICE", "README.md", "THIRD-PARTY-NOTICES.txt",
+                "licenses/ratatui/LICENSE",
                 "licenses/v8/LICENSE", "licenses/v8/LICENSE.v8", "licenses/rusty_v8/LICENSE",
                 "source/vendor/bubblewrap/COPYING", "source/vendor/bubblewrap/bubblewrap.c",
                 "source/Cargo.toml", "source/bwrap/build.rs", "source/bwrap/src/main.rs",

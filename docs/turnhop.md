@@ -80,14 +80,29 @@ Check the version after each switch. Keep `CODEX_HOME` intact.
 
 ## Third-party software
 
-Both Linux packages include the Ratatui 0.30.2 and Rusty V8 152.2.0 MIT
-licenses in `licenses/ratatui` and `licenses/rusty_v8`. The V8 license and
-accompanying notices are in `licenses/v8`.
+Each Linux package includes `THIRD-PARTY-NOTICES.txt`. It lists the
+third-party software that the package's executables and helpers are built
+with, giving each component's version, source and license texts. The
+components are Rust crates, the C and C++ libraries in V8 and the helpers,
+and the Rust standard library. The
+Ratatui 0.30.2 and Rusty V8 152.2.0 MIT licenses are also in
+`licenses/ratatui` and `licenses/rusty_v8`. The V8 license and accompanying
+notices are in `licenses/v8`.
+
+A few of these crates, including nucleo and symphonia, use the Mozilla
+Public License 2.0. The notices file gives the address of each one's
+unmodified source code.
+
+This software is based in part on the work of the Independent JPEG Group:
+the JPEG encoder in the image crate translates part of the group's libjpeg.
 
 The bundled Bubblewrap helper uses the GNU Library General Public License
 version 2 or later. See `source/vendor/bubblewrap/COPYING` for the terms.
+The helper is the one released with Codex 0.178.0. Its
+[release workflow](https://github.com/openai/codex/blob/1009efd55b938f3e7c7e04d2ca19e4e54b2d389d/.github/workflows/rust-release.yml#L185-L264)
+builds it for musl with Rust 1.99.1, Zig 0.14.0 and libcap 2.75.
 The package includes Bubblewrap's C sources and the Codex Rust wrapper
-from [Codex 0.178.0](https://github.com/openai/codex/tree/rust-v0.178.0/codex-rs)
+from [Codex 0.178.0](https://github.com/openai/codex/tree/1009efd55b938f3e7c7e04d2ca19e4e54b2d389d/codex-rs)
 with a standalone Cargo workspace. Copy `source` into a writable directory.
 On Linux with Rust (edition 2024), a C compiler, pkg-config and the libcap
 development files installed, run `cargo build --release -p codex-bwrap`

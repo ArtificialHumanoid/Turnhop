@@ -64,4 +64,6 @@ server selection, updates, rollback and removal.
 
 This README was modified by the Turnhop project from OpenAI Codex 0.178.0.
 See the [Apache 2.0 license](LICENSE), [upstream credits](NOTICE) and
-[third-party notices](docs/turnhop.md#third-party-software).
+[third-party notices](docs/turnhop.md#third-party-software). Each package
+lists its third-party components and their licenses in
+`THIRD-PARTY-NOTICES.txt`.

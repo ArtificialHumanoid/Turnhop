@@ -60,7 +60,13 @@ If the workspace already has prerelease identifiers, it appends
 build on the same upstream version, increment the final Turnhop number
 and pass the full version with `--package-version`.
 Both Linux formats include the user guide, LICENSE, NOTICE, third-party
-licenses and the bundled Bubblewrap sources. Check the extracted
+licenses and the bundled Bubblewrap sources. `THIRD-PARTY-NOTICES.txt` lists
+every third-party component in the packaged executables with its license
+texts. After changing `codex-rs/Cargo.lock`, the V8 archive or a helper, update
+`third_party/notices/components.toml` and regenerate the file with
+`third_party_notices.py`, as its docstring describes; `test_third_party_notices.py`
+fails when the lockfile, the configuration or a vendored text has changed since
+the file was generated. Check the extracted
 entrypoint's version, help and completion output before distribution.
 
 For `x86_64-unknown-linux-gnu`, the builder also writes a native npm manifest

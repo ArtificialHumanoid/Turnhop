@@ -1,0 +1,11 @@
+The bundled libm of compiler_builtins 0.1.160 includes the following
+file, a port of the CORE-MATH project's cube root. Its header follows;
+the MIT license it names is in libm's license text.
+
+------------------------------------------------------------------------
+SPDX-License-Identifier: MIT
+origin: core-math/src/binary64/cbrt/cbrt.c
+Copyright (c) 2021-2022 Alexei Sibidanov.
+Ported to Rust in 2025 by Trevor Gross.
+
+  Files: libm/src/math/cbrt.rs

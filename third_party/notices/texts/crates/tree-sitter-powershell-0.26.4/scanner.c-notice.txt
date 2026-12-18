@@ -1,0 +1,8 @@
+tree-sitter-powershell 0.26.4 compiles the following file. Its header
+follows; the MIT license it names is the crate's license text.
+
+------------------------------------------------------------------------
+Copyright (c) Microsoft Corporation. All rights reserved.
+Licensed under the MIT License. See the LICENSE file in the project root for full license information.
+
+  Files: src/scanner.c
