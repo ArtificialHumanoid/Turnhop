@@ -1,3 +1,5 @@
+// Modified by the Turnhop project from OpenAI Codex.
+
 use codex_app_server_protocol::ServerNotification;
 use codex_app_server_protocol::ThreadItem;
 use codex_app_server_protocol::ThreadItemPayload;
@@ -665,4 +667,16 @@ fn turn_interrupted_clears_stale_final_message() {
     assert_eq!(processor.final_message, None);
     assert!(!processor.final_message_rendered);
     assert!(!processor.emit_final_message_on_shutdown);
+}
+
+#[test]
+fn banner_names_turnhop_only_for_the_packaged_turnhop_client() {
+    assert_eq!(
+        super::product_banner(Some("0.178.0-turnhop.0")),
+        "Turnhop v0.178.0-turnhop.0"
+    );
+    assert_eq!(
+        super::product_banner(/*turnhop_version*/ None),
+        format!("OpenAI Codex v{}", env!("CARGO_PKG_VERSION"))
+    );
 }

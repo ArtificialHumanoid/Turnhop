@@ -3379,6 +3379,7 @@ dependencies = [
  "codex-feedback",
  "codex-git-utils",
  "codex-history",
+ "codex-install-context",
  "codex-login",
  "codex-model-provider-info",
  "codex-otel",

@@ -1,3 +1,5 @@
+// Modified by the Turnhop project from OpenAI Codex.
+
 use std::ffi::OsStr;
 use std::path::Path;
 use std::path::PathBuf;
@@ -19,6 +21,29 @@ const RELEASES_DIRNAME: &str = "releases";
 const RESOURCES_DIRNAME: &str = "codex-resources";
 const STANDALONE_PACKAGES_DIRNAME: &str = "standalone";
 static INSTALL_CONTEXT: OnceLock<InstallContext> = OnceLock::new();
+
+/// Turnhop shares the client and protocol with Codex. Only its packaged
+/// entrypoint selects its presentation, release version and update policy.
+pub fn turnhop_version() -> Option<&'static str> {
+    static VERSION: OnceLock<Option<String>> = OnceLock::new();
+    VERSION
+        .get_or_init(|| {
+            let exe = std::env::current_exe().ok()?;
+            let name = if cfg!(windows) {
+                "turnhop.exe"
+            } else {
+                "turnhop"
+            };
+            if exe.file_name()? != OsStr::new(name) {
+                return None;
+            }
+            Some(InstallContext::current().package_manifest().map_or_else(
+                || env!("CARGO_PKG_VERSION").to_string(),
+                |m| m.version.to_string(),
+            ))
+        })
+        .as_deref()
+}
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum StandalonePlatform {

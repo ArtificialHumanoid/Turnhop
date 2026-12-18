@@ -1,3 +1,5 @@
+// Modified by the Turnhop project from OpenAI Codex.
+
 use std::io::IsTerminal;
 use std::path::PathBuf;
 
@@ -256,9 +258,8 @@ impl EventProcessor for EventProcessorWithHumanOutput {
         session_configured_event: &SessionConfiguredEvent,
         workspace_roots: &[PathUri],
     ) {
-        const VERSION: &str = env!("CARGO_PKG_VERSION");
-        self.output
-            .stderr(format_args!("OpenAI Codex v{VERSION}\n--------"));
+        let banner = product_banner(codex_install_context::turnhop_version());
+        self.output.stderr(format_args!("{banner}\n--------"));
         for (key, value) in
             config_summary_entries(config, session_configured_event, workspace_roots)
         {
@@ -611,6 +612,14 @@ fn should_print_final_message_to_tty(
     stderr_is_terminal: bool,
 ) -> bool {
     final_message.is_some() && !final_message_rendered && stdout_is_terminal && stderr_is_terminal
+}
+
+/// The packaged Turnhop client names itself and its release version.
+fn product_banner(turnhop_version: Option<&str>) -> String {
+    match turnhop_version {
+        Some(version) => format!("Turnhop v{version}"),
+        None => format!("OpenAI Codex v{}", env!("CARGO_PKG_VERSION")),
+    }
 }
 
 #[cfg(test)]
