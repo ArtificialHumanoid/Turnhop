@@ -1,3 +1,5 @@
+// Modified by the Turnhop project from OpenAI Codex.
+
 //! Worktree choices for local session commands.
 //!
 //! Shared picker presentation preserves request identity and action safety checks.
@@ -53,6 +55,9 @@ impl ChatWidget {
             ManagedWorktreeMode::Fork => "Where should the forked conversation run?",
         };
         let current_name = name.clone();
+        // `/new` can open this picker while a reply runs. Creating a worktree
+        // needs an idle chat, so only the current worktree is offered then.
+        let needs_idle_chat = self.is_user_turn_pending_or_running();
         self.bottom_pane.show_selection_view(SelectionViewParams {
             title: Some(title.into()),
             items: vec![
@@ -80,6 +85,8 @@ impl ChatWidget {
                         "Create a separate checkout of this repository in another directory"
                             .to_string(),
                     ),
+                    is_disabled: needs_idle_chat,
+                    disabled_reason: needs_idle_chat.then(|| "Requires an idle chat".to_string()),
                     actions: vec![Box::new(move |tx| {
                         tx.send(AppEvent::StartManagedWorktree {
                             mode,
