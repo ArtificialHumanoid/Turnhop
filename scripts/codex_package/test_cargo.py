@@ -24,7 +24,9 @@ class SourceBinariesForTargetTest(unittest.TestCase):
             entrypoint = touch_file(root / "codex")
             helper = touch_file(root / "helper")
             with (
-                patch("codex_package.cargo.cargo_profile_output_dir", return_value=root),
+                patch(
+                    "codex_package.cargo.cargo_profile_output_dir", return_value=root
+                ),
                 patch("codex_package.cargo.subprocess.run") as cargo,
             ):
                 outputs = build_source_binaries(
@@ -60,7 +62,9 @@ class SourceBinariesForTargetTest(unittest.TestCase):
 
             with (
                 patch.dict(os.environ, CODEX_BWRAP_SHA256="stale"),
-                patch("codex_package.cargo.cargo_profile_output_dir", return_value=root),
+                patch(
+                    "codex_package.cargo.cargo_profile_output_dir", return_value=root
+                ),
                 patch(
                     "codex_package.cargo.cargo_v8_env",
                     return_value={"V8": "ok"},

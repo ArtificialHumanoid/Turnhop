@@ -6,7 +6,10 @@ on:
 
 jobs:
   build-test:
-    runs-on: ubuntu-latest
+    # ubuntu-latest is now Ubuntu 26.04. Its /bin/sleep is a multi-call
+    # coreutils program, which scripts/install/test_install_sh.py cannot copy
+    # under another name as a long-running helper.
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
       NODE_OPTIONS: --max-old-space-size=4096

@@ -70,11 +70,19 @@ class PackageLayoutTest(unittest.TestCase):
             )
             self.assertIn("# Turnhop", (package / "README.md").read_text())
             for name in (
-                "LICENSE", "NOTICE", "README.md", "THIRD-PARTY-NOTICES.txt",
+                "LICENSE",
+                "NOTICE",
+                "README.md",
+                "THIRD-PARTY-NOTICES.txt",
                 "licenses/ratatui/LICENSE",
-                "licenses/v8/LICENSE", "licenses/v8/LICENSE.v8", "licenses/rusty_v8/LICENSE",
-                "source/vendor/bubblewrap/COPYING", "source/vendor/bubblewrap/bubblewrap.c",
-                "source/Cargo.toml", "source/bwrap/build.rs", "source/bwrap/src/main.rs",
+                "licenses/v8/LICENSE",
+                "licenses/v8/LICENSE.v8",
+                "licenses/rusty_v8/LICENSE",
+                "source/vendor/bubblewrap/COPYING",
+                "source/vendor/bubblewrap/bubblewrap.c",
+                "source/Cargo.toml",
+                "source/bwrap/build.rs",
+                "source/bwrap/src/main.rs",
             ):
                 self.assertTrue((package / name).read_text().strip())
             (package / "bin/codex").touch()
@@ -89,7 +97,9 @@ class PackageLayoutTest(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "NOTICE"):
                 validate_package_dir(package, variant, spec)
 
-    def test_turnhop_rejects_stale_binaries_and_changed_source_or_licenses(self) -> None:
+    def test_turnhop_rejects_stale_binaries_and_changed_source_or_licenses(
+        self,
+    ) -> None:
         variant = PACKAGE_VARIANTS["turnhop"]
         spec = TARGET_SPECS["x86_64-unknown-linux-gnu"]
         with tempfile.TemporaryDirectory() as tmp:

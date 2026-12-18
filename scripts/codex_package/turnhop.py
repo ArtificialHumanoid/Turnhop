@@ -13,9 +13,11 @@ def turnhop_files(spec: TargetSpec) -> dict[str, Path]:
         "LICENSE": REPO_ROOT / "LICENSE",
         "NOTICE": REPO_ROOT / "NOTICE",
         "README.md": REPO_ROOT / "docs/turnhop.md",
-        "THIRD-PARTY-NOTICES.txt": REPO_ROOT / "third_party/notices/THIRD-PARTY-NOTICES.txt",
+        "THIRD-PARTY-NOTICES.txt": REPO_ROOT
+        / "third_party/notices/THIRD-PARTY-NOTICES.txt",
         "licenses/ratatui/LICENSE": REPO_ROOT / "third_party/ratatui/LICENSE",
-        "licenses/rusty_v8/LICENSE": REPO_ROOT / "third_party/v8/licenses/rusty_v8/LICENSE",
+        "licenses/rusty_v8/LICENSE": REPO_ROOT
+        / "third_party/v8/licenses/rusty_v8/LICENSE",
     }
     for name in ("LICENSE", "LICENSE.v8", "LICENSE.fdlibm", "LICENSE.strongtalk"):
         files[f"licenses/v8/{name}"] = REPO_ROOT / "third_party/v8/licenses" / name
