@@ -87,11 +87,14 @@ class TurnhopInputsTest(unittest.TestCase):
     """Turnhop packages must match what THIRD-PARTY-NOTICES.txt describes."""
 
     def assemble(self, *argv: str) -> None:
-        args = create_parser().parse_args(["--package-version", "1.2.3", *argv])
-        with patch(
-            "codex_package.cli.build_source_binaries", side_effect=BuildStarted
-        ):
-            assemble_package(args)
+        with tempfile.TemporaryDirectory() as tmp:
+            args = create_parser().parse_args(
+                ["--package-version", "1.2.3", "--package-dir", f"{tmp}/package", *argv]
+            )
+            with patch(
+                "codex_package.cli.build_source_binaries", side_effect=BuildStarted
+            ):
+                assemble_package(args)
 
     def test_turnhop_needs_the_described_target_and_released_helper(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -106,13 +109,23 @@ class TurnhopInputsTest(unittest.TestCase):
                 ),
                 (
                     ("--target", "aarch64-apple-darwin"),
-                    "generate notices for aarch64-apple-darwin first",
+                    "Packaging aarch64-apple-darwin needs notices generated for it",
                 ),
                 (gnu, "Must specify --bwrap-bin for a Turnhop package"),
             ):
                 with self.subTest(argv=argv):
                     with self.assertRaisesRegex(RuntimeError, message):
                         self.assemble("--variant", "turnhop", *argv)
+            # Without --target, Linux hosts default to musl.
+            with (
+                self.subTest(argv="default target"),
+                patch(
+                    "codex_package.cli.default_target",
+                    return_value="x86_64-unknown-linux-musl",
+                ),
+                self.assertRaisesRegex(RuntimeError, "Pass --target x86_64-unknown-linux-gnu"),
+            ):
+                self.assemble("--variant", "turnhop", "--bwrap-bin", str(helper))
             with self.assertRaises(BuildStarted):
                 self.assemble("--variant", "turnhop", *gnu, "--bwrap-bin", str(helper))
 

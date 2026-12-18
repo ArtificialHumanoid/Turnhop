@@ -78,22 +78,24 @@ directory. The two helpers, ripgrep and bubblewrap stay inside the package.
 
 `THIRD-PARTY-NOTICES.txt` describes one package: `x86_64-unknown-linux-gnu`
 with the Bubblewrap and ripgrep helpers that the Codex release of the same
-version ships. The builder therefore refuses a Turnhop package for another
-target or without `--bwrap-bin`. Pass that release's `codex-resources/bwrap`
-after checking that `codex-rs/bwrap` and `codex-rs/vendor` match its tag.
-Generate notices for another target or a helper built from source before
-packaging it. Without `--rg-bin`, the builder fetches the ripgrep release
-that Codex ships.
+version ships in `codex-package-x86_64-unknown-linux-musl.tar.gz`. The
+builder therefore refuses a Turnhop package for another target or without
+`--bwrap-bin`. Pass that release's `codex-resources/bwrap` after checking
+that `codex-rs/bwrap` and `codex-rs/vendor` match its tag. Packaging a
+helper built from source, or another target, needs notices generated for it
+first. Another target also needs a change to `TURNHOP_PACKAGE_TARGET` in
+`cli.py`. Without `--rg-bin`, the builder fetches the ripgrep release that
+Codex ships.
 
 The builder passes the helper's SHA-256 digest to Cargo when it builds the
 client and executor. If building them separately, export
 `CODEX_BWRAP_SHA256="$(sha256sum "$bwrap" | cut -d' ' -f1)"` before their
 Cargo build, where `$bwrap` points to that exact helper. The builder checks
-both packaged binaries for the digest. For example, with those binaries in
-`$bin` and the Codex release package extracted in `$codex`:
+both packaged binaries for the digest. For example, from the repository root,
+with those binaries in `$bin` and that Codex archive extracted in `$codex`:
 
 ```sh
-python3 scripts/build_codex_package.py --variant turnhop --target x86_64-unknown-linux-gnu \
+just assemble-codex-package --variant turnhop --target x86_64-unknown-linux-gnu \
   --entrypoint-bin "$bin/codex" --code-mode-host-bin "$bin/codex-code-mode-host" \
   --exec-server-bin "$bin/codex-exec-server" --strip all \
   --bwrap-bin "$codex/codex-resources/bwrap" --rg-bin "$codex/codex-path/rg" \

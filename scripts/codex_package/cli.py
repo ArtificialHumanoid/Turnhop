@@ -300,7 +300,8 @@ def check_turnhop_inputs(args: argparse.Namespace, target: str) -> None:
         raise RuntimeError(
             f"Turnhop packages are built for {TURNHOP_PACKAGE_TARGET} only, the "
             f"target that THIRD-PARTY-NOTICES.txt describes. Pass --target "
-            f"{TURNHOP_PACKAGE_TARGET}, or generate notices for {target} first."
+            f"{TURNHOP_PACKAGE_TARGET}. Packaging {target} needs notices "
+            "generated for it and a change to TURNHOP_PACKAGE_TARGET."
         )
     if args.bwrap_bin is None:
         raise RuntimeError(
