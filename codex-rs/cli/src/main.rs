@@ -1331,6 +1331,15 @@ async fn dispatch_cli(
             }
         }
         Some(Subcommand::AppServer(app_server_cli)) => {
+            if let Some(daemon @ AppServerSubcommand::Daemon(daemon_cli)) =
+                app_server_cli.subcommand.as_ref()
+                && !matches!(daemon_cli.subcommand, AppServerDaemonSubcommand::Version)
+            {
+                reject_turnhop_server_management(
+                    codex_tui::turnhop_version().is_some(),
+                    app_server_subcommand_name(Some(daemon)),
+                )?;
+            }
             let AppServerCommand {
                 startup_config,
                 cloud_skills_snapshot,
@@ -1600,6 +1609,10 @@ async fn dispatch_cli(
         Some(Subcommand::RemoteControl(mut remote_control_cli)) => {
             remote_control_cli.no_daemon |= interactive.no_daemon;
             let subcommand_name = remote_control_cli.subcommand_name();
+            reject_turnhop_server_management(
+                codex_tui::turnhop_version().is_some(),
+                subcommand_name,
+            )?;
             reject_remote_mode_for_subcommand(
                 root_remote.as_deref(),
                 root_remote_auth_token_env.as_deref(),
@@ -2467,6 +2480,17 @@ fn unsupported_subcommand_name_for_strict_config(
         Some(Subcommand::Features(_)) => Some("features"),
         Some(Subcommand::TcpTunnel(_)) => Some("tcp-tunnel"),
     }
+}
+
+/// Turnhop reuses the background server that Codex installs and manages, so it
+/// leaves starting, stopping, restarting and updating that server to Codex.
+fn reject_turnhop_server_management(turnhop: bool, subcommand: &str) -> anyhow::Result<()> {
+    if turnhop {
+        anyhow::bail!(
+            "Turnhop leaves the background server to Codex. Run `codex {subcommand}` instead."
+        );
+    }
+    Ok(())
 }
 
 fn reject_strict_config_for_app_server_subcommand(
@@ -4467,6 +4491,27 @@ enabled = true
         .expect_err("remote-control should reject root --remote");
 
         assert!(err.to_string().contains("remote-control"));
+    }
+
+    #[test]
+    fn turnhop_leaves_background_server_management_to_codex() {
+        let cli = MultitoolCli::try_parse_from(["turnhop", "app-server", "daemon", "restart"])
+            .expect("parse");
+        let Some(Subcommand::AppServer(app_server)) = &cli.subcommand else {
+            panic!("expected app-server subcommand");
+        };
+        let name = app_server_subcommand_name(app_server.subcommand.as_ref());
+        let err = reject_turnhop_server_management(/*turnhop*/ true, name)
+            .expect_err("Turnhop should refuse to restart the shared server");
+        assert_eq!(
+            err.to_string(),
+            "Turnhop leaves the background server to Codex. Run `codex app-server daemon restart` instead."
+        );
+        reject_turnhop_server_management(/*turnhop*/ false, name)
+            .expect("Codex manages its own server");
+        let err = reject_turnhop_server_management(/*turnhop*/ true, "remote-control start")
+            .expect_err("Turnhop should refuse to start remote control");
+        assert!(err.to_string().contains("`codex remote-control start`"));
     }
 
     #[test]

@@ -1,3 +1,5 @@
+// Modified by the Turnhop project from OpenAI Codex.
+
 //! AppEvent dispatch for the TUI app.
 //!
 //! This module contains the exhaustive `AppEvent` dispatcher and exit-mode handling. Large domain
@@ -339,7 +341,8 @@ impl App {
             AppEvent::RemoteControl(_) | AppEvent::RemoteControlForBackend { .. } | AppEvent::RemoteControlFinished { .. } => {}
             AppEvent::ConfirmDaemonRestart => self.confirm_daemon_restart(),
             AppEvent::RunDaemonRestart => {
-                if self.chat_widget.remote_connection.as_ref().is_some_and(|connection| connection.is_managed_daemon)
+                if crate::daemon_startup::can_manage_local_daemon()
+                    && self.chat_widget.remote_connection.as_ref().is_some_and(|connection| connection.is_managed_daemon)
                     && self.daemon_restart.is_none()
                 {
                     self.daemon_restart = Some(tokio::spawn(codex_app_server_daemon::run(
@@ -356,6 +359,10 @@ impl App {
                 }
             }
             AppEvent::RunDaemonUpdate(source) => {
+                // Turnhop leaves the shared server's maintenance to Codex.
+                if !crate::daemon_startup::can_manage_local_daemon() {
+                    return Ok(AppRunControl::Continue);
+                }
                 if let Err(error) = codex_app_server_daemon::ensure_updates_allowed().await {
                     self.chat_widget.add_error_message(error.to_string());
                     return Ok(AppRunControl::Continue);

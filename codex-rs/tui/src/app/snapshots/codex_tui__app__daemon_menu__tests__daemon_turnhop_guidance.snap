@@ -1,0 +1,14 @@
+---
+source: tui/src/app/daemon_menu_tests.rs
+expression: "render_bottom_popup(&app.chat_widget, 80)"
+---
+  Daemon
+  Running daemon: v0.178.0
+  Turnhop leaves server updates and restarts to Codex. Use /daemon in codex.
+
+
+›    Install latest public stable
+     Use this CLI build
+     Restart background server
+
+  enter select · esc back
