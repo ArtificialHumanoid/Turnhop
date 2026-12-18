@@ -17,7 +17,8 @@ OpenAI does not publish or support Turnhop.
    If you know its name or ID, use `/resume <id-or-name>` to go straight there.
 
 Keep Turnhop open while work runs in the background. Chats in the same
-worktree share files. Creating a new Git worktree requires an idle chat.
+worktree share files. Creating a new Git worktree requires an idle chat, so
+while a reply runs `/new` offers only the current worktree.
 
 ## How Turnhop compares with Codex
 
@@ -25,7 +26,7 @@ worktree share files. Creating a new Git worktree requires an idle chat.
 | --- | --- | --- |
 | Open the picker while a reply is pending or streaming | Enter `/agents`, then [press `o`](https://github.com/openai/codex/blob/rust-v0.178.0/codex-rs/tui/src/app/agents_overview_tests.rs#L3278-L3291). | Enter `/resume` directly. |
 | Switch by name or ID while a reply is pending or streaming | [`/resume` is blocked](https://github.com/openai/codex/blob/rust-v0.178.0/codex-rs/tui/src/chatwidget/slash_dispatch.rs#L230-L251). | Enter `/resume <id-or-name>`. |
-| Open the picker from a side conversation | [`/resume` is unavailable](https://github.com/openai/codex/blob/rust-v0.178.0/codex-rs/tui/src/slash_command.rs#L210-L231). | Enter `/resume` from the side conversation. |
+| Open the picker from a side conversation | [`/resume` is unavailable](https://github.com/openai/codex/blob/rust-v0.178.0/codex-rs/tui/src/slash_command.rs#L210-L231). Enter `/agents`, then press `o`. | Enter `/resume` from the side conversation. |
 | Start a chat after sending a prompt | `/new` works while the prompt is pending, then [becomes unavailable](https://github.com/openai/codex/blob/rust-v0.178.0/codex-rs/tui/src/slash_command.rs#L270-L294) while the reply streams. | `/new` works in both cases in the current worktree. |
 
 Turnhop’s `/resume` addresses the request in
@@ -41,8 +42,8 @@ and sandbox.
 
 ## Run the Linux x64 preview
 
-Tested on Ubuntu 24.04 x86-64 with glibc 2.39 and OpenSSL 3.
-Download the [standalone archive](https://github.com/ArtificialHumanoid/Turnhop/releases/download/v0.178.0-turnhop.0/turnhop-0.178.0-turnhop.0-x86_64-unknown-linux-gnu.tar.gz)
+Requires x86-64 Linux with glibc 2.39 or newer and OpenSSL 3. Tested on
+Ubuntu 24.04. Download the [standalone archive](https://github.com/ArtificialHumanoid/Turnhop/releases/download/v0.178.0-turnhop.0/turnhop-0.178.0-turnhop.0-x86_64-unknown-linux-gnu.tar.gz)
 and its [SHA-256 checksum](https://github.com/ArtificialHumanoid/Turnhop/releases/download/v0.178.0-turnhop.0/turnhop-0.178.0-turnhop.0-x86_64-unknown-linux-gnu.tar.gz.sha256)
 into an empty directory. Run these commands there.
 

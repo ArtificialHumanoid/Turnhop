@@ -6,8 +6,8 @@ NOTICE for the upstream license and credits.
 
 ## Linux x64 preview
 
-This preview targets Ubuntu 24.04 x86-64 with glibc 2.39 and OpenSSL 3.
-Choose one of the two installation methods below. Keep any existing
+This preview requires x86-64 Linux with glibc 2.39 or newer and OpenSSL 3.
+It is tested on Ubuntu 24.04. Choose one of the two installation methods below. Keep any existing
 `codex` command in place and check for an unrelated `turnhop` on your PATH
 before creating a link.
 
@@ -37,19 +37,26 @@ install scripts or additional downloads.
 Turnhop uses the same local configuration, credentials and session
 history as Codex in `CODEX_HOME` (normally `~/.codex`). Changes to shared
 settings and chats are visible to both clients. To try it separately,
-set `CODEX_HOME` to an existing empty directory for that launch. Turnhop
-can reuse a running local Codex server, including its provider settings.
-If none is available it runs an embedded server. It leaves daemon startup
-and restart to Codex. Use `--no-daemon` to force the embedded server or
-`--remote` to select a server explicitly.
+set `CODEX_HOME` to an existing empty directory for that launch, for
+example `mkdir -p -m 700 "$HOME/.turnhop-trial" && CODEX_HOME="$HOME/.turnhop-trial" turnhop`.
+
+Turnhop can reuse a running local Codex server, including its provider
+settings. If none is available it runs an embedded server. Turnhop never
+starts, stops, restarts or updates the shared background server. Its
+`/daemon` menu shows the server and leaves those actions to Codex, and
+`turnhop app-server daemon` and `turnhop remote-control` refuse them with
+the matching `codex` command. Use `--no-daemon` to force the embedded
+server or `--remote` to select a server explicitly.
 
 ## Working across conversations
 
 While a reply streams, enter `/resume` to open the picker or use
-`/resume <id-or-name>`. Use `/new` to begin another conversation. In a Git
-repository, select **Use current Git worktree**. Creating a separate
-worktree requires an idle session. Return to the first chat with `/resume`
-to see its result. Keep the client open while background turns run.
+`/resume <id-or-name>`. `/resume` also works in a side conversation. Use
+`/new` to begin another conversation. In a Git repository, select
+**Use current Git worktree**. Creating a separate worktree requires an idle
+chat, so `/new` offers only the current worktree while a reply runs.
+Return to the first chat with `/resume` to see its result. Keep the client
+open while background turns run.
 
 To archive another conversation, select it in `/resume` and press
 `Ctrl+A`. From **Filter**, press `Tab` to focus **Status**, choose
@@ -59,7 +66,8 @@ Use `/archive` for the current conversation.
 ## Updates, rollback and removal
 
 `turnhop update` prints manual instructions. It never runs the Codex
-installer. Wait for active conversations to finish before switching versions.
+installer, and `turnhop doctor` reports updates as manual. Wait for active
+conversations to finish before switching versions.
 
 - For an archive, verify and extract the next version beside the old one.
   Point your `turnhop` link at the new `bin/turnhop`. Switch back to roll
