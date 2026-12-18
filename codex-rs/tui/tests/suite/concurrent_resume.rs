@@ -524,6 +524,10 @@ async fn check_navigation(destination: Destination, switch_at: SwitchAt) -> Resu
         .await
         .context("first turn did not complete while on the second thread")??;
     tui.wait_for_screen("Destination task")?;
+    ensure!(
+        !tui.screen_contains("First thread finished in the background."),
+        "background result shown in the destination"
+    );
     if switch_at != SwitchAt::Streaming {
         // Stock Codex allows this way back once the reply here has finished.
         wait_until_idle(&mut tui)?;

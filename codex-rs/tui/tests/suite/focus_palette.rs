@@ -568,7 +568,7 @@ impl PtyCodex {
         }
     }
 
-    fn composer_prompt(&self) -> &'static str {
+    pub(super) fn composer_prompt(&self) -> &'static str {
         if self.turnhop {
             "Ask Turnhop to do anything"
         } else {
