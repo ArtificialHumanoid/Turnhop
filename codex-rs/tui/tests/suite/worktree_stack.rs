@@ -1,3 +1,5 @@
+// Modified by the Turnhop project from OpenAI Codex.
+
 //! Exercises stack-sensitive session transitions through the real TUI event loop.
 //!
 //! Uses the CLI binary when available (including Bazel CI) to cover its dispatch frames.
@@ -110,9 +112,11 @@ async fn picker_side_worktree_fork_and_cd_run_on_the_production_stack() -> Resul
         ],
     )?;
     terminal.wait_for_startup()?;
+    // A packaged Turnhop client names itself in the composer prompt.
+    let prompt = terminal.composer_prompt();
     terminal.wait_for_screen("STACK_SAVED_HISTORY")?;
     terminal.wait_for_screen("Worked for")?;
-    terminal.wait_for_screen("Ask Codex to do anything")?;
+    terminal.wait_for_screen(prompt)?;
 
     // A second rewind gesture is already buffered when the first is confirmed.
     // A trailing bare Escape must not consume the first character of the fresh edit.
@@ -143,21 +147,21 @@ async fn picker_side_worktree_fork_and_cd_run_on_the_production_stack() -> Resul
         terminal.ensure_running()?;
         terminal.write_input(b"\x03")?;
         terminal.wait_for_screen("STACK_SAVED_HISTORY")?;
-        terminal.wait_for_screen("Ask Codex to do anything")?;
+        terminal.wait_for_screen(prompt)?;
         terminal.ensure_running()?;
 
         let draft = format!("SIDE_STACK_DRAFT_{attempt}");
         terminal.write_input(draft.as_bytes())?;
         terminal.wait_for_screen(&draft)?;
         terminal.write_input(b"\x15")?;
-        terminal.wait_for_screen("Ask Codex to do anything")?;
+        terminal.wait_for_screen(prompt)?;
     }
 
     submit(&mut terminal, "/resume")?;
     terminal.wait_for_screen("Resume a previous session")?;
     terminal.ensure_running()?;
     terminal.write_input(b"\x1b")?;
-    terminal.wait_for_screen("Ask Codex to do anything")?;
+    terminal.wait_for_screen(prompt)?;
 
     submit(&mut terminal, "/worktree")?;
     terminal.wait_for_screen("Continue current conversation")?;

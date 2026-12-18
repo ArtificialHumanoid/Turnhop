@@ -1,3 +1,5 @@
+// Modified by the Turnhop project from OpenAI Codex.
+
 use super::*;
 use crate::app::test_support::make_test_app;
 use crate::chatwidget::tests::helpers::render_bottom_popup;
@@ -287,6 +289,54 @@ async fn daemon_menu_is_read_only_and_confirmation_can_cancel_or_handoff() {
     app.open_daemon_menu(/*policy_error*/ None);
     insta::assert_snapshot!(
         "daemon_no_cli_handoff",
+        render_bottom_popup(&app.chat_widget, /*width*/ 80)
+    );
+    app.chat_widget.handle_key_event(KeyCode::Enter.into());
+    assert!(rx.try_recv().is_err());
+}
+
+#[tokio::test]
+async fn turnhop_daemon_menu_leaves_shared_server_maintenance_to_codex() {
+    let mut app = make_test_app().await;
+    let (chat, _, mut rx, _) = make_chatwidget_manual_with_sender().await;
+    app.chat_widget = chat;
+    let package = tempfile::tempdir().unwrap();
+    std::fs::create_dir(package.path().join("bin")).unwrap();
+    std::fs::write(package.path().join("bin/turnhop"), "CLI").unwrap();
+    std::fs::write(package.path().join("codex-package.json"), "{}").unwrap();
+    app.daemon_cli_executable =
+        Some(AbsolutePathBuf::from_absolute_path(package.path().join("bin/turnhop")).unwrap());
+    app.app_server_target = AppServerTarget::LocalDaemon {
+        allow_embedded_fallback: true,
+        endpoint: crate::RemoteAppServerEndpoint::UnixSocket {
+            socket_path: AbsolutePathBuf::relative_to_current_dir("codex.sock").unwrap(),
+        },
+    };
+    app.chat_widget.remote_connection = Some(RemoteConnectionStatus {
+        address: "local".into(),
+        version: Some("v0.178.0".into()),
+        is_local_daemon: true,
+        is_managed_daemon: true,
+    });
+    // Codex installed and manages this server, so Turnhop only shows it.
+    app.show_daemon_menu(/*policy_error*/ None, /*can_manage_daemon*/ false);
+    insta::assert_snapshot!(
+        "daemon_turnhop_guidance",
+        render_bottom_popup(&app.chat_widget, /*width*/ 80)
+    );
+    for key in [KeyCode::Enter, KeyCode::Char('1'), KeyCode::Char('3')] {
+        app.chat_widget.handle_key_event(key.into());
+        assert!(rx.try_recv().is_err());
+    }
+    assert_eq!(app.pending_update_action, None);
+    assert!(app.daemon_restart.is_none());
+
+    // The embedded server offers no maintenance in Turnhop either.
+    app.app_server_target = AppServerTarget::Embedded;
+    app.chat_widget.remote_connection = None;
+    app.show_daemon_menu(/*policy_error*/ None, /*can_manage_daemon*/ false);
+    insta::assert_snapshot!(
+        "daemon_turnhop_embedded_guidance",
         render_bottom_popup(&app.chat_widget, /*width*/ 80)
     );
     app.chat_widget.handle_key_event(KeyCode::Enter.into());

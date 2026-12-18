@@ -1,5 +1,8 @@
+// Modified by the Turnhop project from OpenAI Codex.
+
 //! Local daemon maintenance confirms restarts and updates before acting.
 //! Restarts use normal TUI reconnection; updates run after restoring the terminal.
+//! Turnhop shows the shared server but leaves its maintenance to Codex.
 
 use super::*;
 use crate::bottom_pane::SelectionItem;
@@ -8,6 +11,10 @@ use crate::update_action::DaemonUpdateSource;
 use crate::wrapping::word_wrap_lines;
 use ratatui::buffer::Buffer;
 use ratatui::widgets::Paragraph;
+
+/// Turnhop reuses the background server that Codex installs and manages.
+const TURNHOP_DAEMON_GUIDANCE: &str =
+    "Turnhop leaves server updates and restarts to Codex. Use /daemon in codex.";
 
 struct DaemonMenuHeader(Vec<Line<'static>>);
 
@@ -42,6 +49,13 @@ impl App {
     }
 
     pub(super) fn open_daemon_menu(&mut self, policy_error: Option<&str>) {
+        self.show_daemon_menu(
+            policy_error,
+            crate::daemon_startup::can_manage_local_daemon(),
+        );
+    }
+
+    fn show_daemon_menu(&mut self, policy_error: Option<&str>, can_manage_daemon: bool) {
         let status = self
             .chat_widget
             .remote_connection
@@ -62,6 +76,8 @@ impl App {
             Some(
                 "Manage this server on its host. Local daemon updates are unavailable for remote connections.",
             )
+        } else if !can_manage_daemon {
+            Some(TURNHOP_DAEMON_GUIDANCE)
         } else if self.daemon_cli_executable.is_none() {
             Some("Run the Codex CLI to manage the daemon from this menu.")
         } else {
@@ -108,18 +124,21 @@ impl App {
         .collect();
         items.push(SelectionItem {
             name: "Restart background server".to_string(),
-            is_disabled: !self
-                .chat_widget
-                .remote_connection
-                .as_ref()
-                .is_some_and(|connection| connection.is_managed_daemon)
+            is_disabled: !can_manage_daemon
+                || !self
+                    .chat_widget
+                    .remote_connection
+                    .as_ref()
+                    .is_some_and(|connection| connection.is_managed_daemon)
                 || self.reconnect.offline
                 || self.daemon_restart.is_some(),
             disabled_reason: self
                 .chat_widget
                 .remote_connection
                 .as_ref()
-                .filter(|connection| connection.is_local_daemon && !connection.is_managed_daemon)
+                .filter(|connection| {
+                    can_manage_daemon && connection.is_local_daemon && !connection.is_managed_daemon
+                })
                 .map(|_| {
                     "Codex hasn't verified it manages this server. Restart it where it was started."
                         .to_string()
@@ -136,6 +155,9 @@ impl App {
     }
 
     pub(super) fn confirm_daemon_restart(&mut self) {
+        if !crate::daemon_startup::can_manage_local_daemon() {
+            return;
+        }
         if !self
             .chat_widget
             .remote_connection
@@ -170,6 +192,9 @@ impl App {
     }
 
     pub(super) fn confirm_daemon_update(&mut self, source: DaemonUpdateSource) {
+        if !crate::daemon_startup::can_manage_local_daemon() {
+            return;
+        }
         let Some(executable) = &self.daemon_cli_executable else {
             return;
         };

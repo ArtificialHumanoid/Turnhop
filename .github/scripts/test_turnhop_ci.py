@@ -33,6 +33,7 @@ class RunnerSelection(unittest.TestCase):
                 "bazel_build": 1,
                 "argument_lint": 1,
                 "voice": 2,
+                "cargo_v8": 4,
                 "lint": 2,
                 "v8": 8,
             },
@@ -47,8 +48,8 @@ class RunnerSelection(unittest.TestCase):
     def test_release_adds_only_the_requested_platform(self):
         baseline = plan("pull_request", "")
         for target, expected in (
-            ("macos", [2, 1, 1, 2, 3, 4]),
-            ("windows", [0, 1, 1, 2, 4, 0]),
+            ("macos", [2, 1, 1, 2, 3, 4, 2]),
+            ("windows", [0, 1, 1, 2, 4, 0, 2]),
         ):
             with self.subTest(target=target):
                 selected = plan("workflow_dispatch", target)
@@ -60,6 +61,7 @@ class RunnerSelection(unittest.TestCase):
                         "voice",
                         "lint",
                         "v8",
+                        "cargo_v8",
                     ),
                     expected,
                 ):
@@ -160,6 +162,18 @@ class RunnerSelection(unittest.TestCase):
                 with self.subTest(workflow=name, job=job_id):
                     if "uses" in job:
                         pending.append(Path(job["uses"]).stem)
+                    elif name == "cargo-v8-tests":
+                        caller = workflow("v8-canary")["jobs"][name]
+                        self.assertIn("platforms", caller["needs"])
+                        self.assertEqual(
+                            caller["with"]["plan"],
+                            "${{ needs.platforms.outputs.plan }}",
+                        )
+                        self.assertEqual(job["runs-on"], "${{ matrix.runner }}")
+                        self.assertEqual(
+                            job["strategy"]["matrix"]["include"],
+                            "${{ fromJSON(inputs.plan).cargo_v8 }}",
+                        )
                     elif "needs.platforms.outputs.target ==" not in job.get("if", ""):
                         runner = job["runs-on"]
                         if runner in ("${{ matrix.os }}", "${{ matrix.runner }}"):

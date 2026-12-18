@@ -1,9 +1,35 @@
+// Modified by the Turnhop project from OpenAI Codex.
+
 //! Worktree picker behavior and rendered choices.
 
 use super::*;
 use crate::worktree_browser::Entry;
 use crate::worktree_browser::Owner;
 use pretty_assertions::assert_eq;
+
+#[tokio::test]
+async fn slash_new_during_a_turn_offers_only_the_current_worktree() {
+    let (mut chat, mut rx, _op_rx) = make_chatwidget_manual(/*model_override*/ None).await;
+    let checkout = tempdir().expect("temporary checkout");
+    std::fs::create_dir(checkout.path().join(".git")).expect("git directory");
+    std::fs::write(checkout.path().join(".git/HEAD"), "ref: refs/heads/main\n").expect("git HEAD");
+    chat.config.cwd =
+        AbsolutePathBuf::from_absolute_path(checkout.path()).expect("absolute checkout");
+    chat.set_local_worktree_operations(/*enabled*/ true);
+    chat.turn_lifecycle.agent_turn_running = true;
+    assert!(chat.is_user_turn_pending_or_running());
+
+    chat.dispatch_command(SlashCommand::New);
+    let popup = render_bottom_popup(&chat, /*width*/ 80);
+    assert_chatwidget_snapshot!("worktrees_new_choices_during_turn", popup);
+    chat.handle_key_event(KeyEvent::new(KeyCode::Char('2'), KeyModifiers::NONE));
+    assert_matches!(rx.try_recv(), Err(TryRecvError::Empty));
+    chat.handle_key_event(KeyEvent::new(KeyCode::Char('1'), KeyModifiers::NONE));
+    assert_matches!(
+        rx.try_recv(),
+        Ok(AppEvent::NewSessionInCurrentWorktree { name: None })
+    );
+}
 
 #[tokio::test]
 async fn slash_new_and_fork_offer_checkout_choices_inside_local_git_repository() {
@@ -36,7 +62,7 @@ async fn slash_new_and_fork_offer_checkout_choices_inside_local_git_repository()
     assert!(popup.contains("Create new Git worktree"), "popup: {popup}");
     assert_matches!(rx.try_recv(), Err(TryRecvError::Empty));
     chat.handle_key_event(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE));
-    chat.set_feature_enabled(Feature::TuiMultiBackend, /*enabled*/ true);
+    chat.has_alternate_backend = true;
     chat.bottom_pane
         .set_composer_text("/new named".into(), Vec::new(), Vec::new());
     chat.handle_key_event(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
@@ -58,7 +84,7 @@ async fn slash_new_and_fork_offer_checkout_choices_inside_local_git_repository()
         mode: crate::app_event::ManagedWorktreeMode::Fork,
         name: Some(name),
     }) if name == "named");
-    chat.set_feature_enabled(Feature::TuiMultiBackend, /*enabled*/ false);
+    chat.has_alternate_backend = false;
     chat.set_local_worktree_operations(/*enabled*/ false);
     chat.dispatch_command(SlashCommand::New);
     assert_matches!(rx.try_recv(), Ok(AppEvent::NewSession { name: None }));

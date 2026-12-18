@@ -1,0 +1,10 @@
+aws-lc-rs 1.18.1 compiles the following file, whose ISC notice names a
+holder other than Amazon. The notice follows.
+
+------------------------------------------------------------------------
+Copyright 2018 Trent Clarke.
+SPDX-License-Identifier: ISC
+Modifications copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
+SPDX-License-Identifier: Apache-2.0 OR ISC
+
+  Files: src/debug.rs

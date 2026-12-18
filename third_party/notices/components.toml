@@ -1,0 +1,1138 @@
+# Inputs for THIRD-PARTY-NOTICES.txt; see scripts/codex_package/third_party_notices.py.
+header = """
+THIRD-PARTY NOTICES FOR TURNHOP
+
+Turnhop is licensed under the Apache License, Version 2.0; see LICENSE and
+NOTICE. The executables and helpers in this x86-64 Linux package are built
+with the third-party software listed below. For Rust crates, the list covers
+each executable's whole run-time dependency graph, so it can include crates
+whose code the linker leaves out.
+
+Each entry gives the component's version, its license as its authors declare
+it, where its source can be obtained and which files in this package include
+it. The license and notice texts follow the list; a text that several
+components share is printed once. Where a component offers a choice of
+licenses, its entry includes the texts that it supplies for each, unless the
+entry names the license under which Turnhop distributes it; that license's
+text is then included.
+
+The Bubblewrap helper (codex-resources/bwrap) statically links Bubblewrap
+0.11.2, which is licensed under the GNU Library General Public License,
+version 2 or later. Bubblewrap's complete source code, with the Codex wrapper
+and the build files that compile it into the helper, is in this package's
+source directory. The helper's other components are listed below with their
+sources. The helper is the one released with Codex 0.178.0. OpenAI's release
+workflow builds it with Rust 1.99.1, Zig 0.14.0 and libcap 2.75, as set out in
+.github/workflows/rust-release.yml (lines 185-264) and
+.github/scripts/install-musl-build-tools.sh at
+https://github.com/openai/codex/tree/1009efd55b938f3e7c7e04d2ca19e4e54b2d389d
+"""
+spdx_texts = "third_party/notices/spdx"
+
+# The client, executor and code-mode host, built together for glibc.
+[[cargo]]
+workspace = "codex-rs"
+target = "x86_64-unknown-linux-gnu"
+binaries = [
+    { package = "codex-cli", file = "bin/turnhop" },
+    { package = "codex-exec-server-cli", file = "bin/codex-exec-server" },
+    { package = "codex-code-mode-host", file = "bin/codex-code-mode-host" },
+]
+
+# The Bubblewrap helper's Rust wrapper, built for musl. The package copies the
+# helper from Codex 0.178.0. Turnhop's codex-rs/Cargo.lock differs from the
+# lockfile at that release only in the versions of workspace members, a comment
+# and codex-exec's dependency on another workspace member, none of which changes
+# the helper's third-party crates. So this is the graph that the release built
+# the helper from.
+[[cargo]]
+workspace = "codex-rs"
+target = "x86_64-unknown-linux-musl"
+binaries = [{ package = "codex-bwrap", file = "codex-resources/bwrap" }]
+
+# ripgrep 16.0.0 as released (https://github.com/BurntSushi/ripgrep/tree/16.0.0):
+# run the generator with --workspace ripgrep=<checkout of that tag>.
+[[cargo]]
+workspace = "ripgrep"
+label = "ripgrep 16.0.0 Cargo.lock"
+target = "x86_64-unknown-linux-musl"
+features = ["pcre2"]
+members_source = "https://github.com/BurntSushi/ripgrep/tree/16.0.0"
+binaries = [{ package = "ripgrep", file = "codex-path/rg" }]
+
+# The prebuilt V8 archive in bin/codex-code-mode-host: rusty_v8 152.2.0, built
+# by OpenAI at https://github.com/openai/codex/tree/c6164c48d0eeb9bca1dff8e4dfc312df5b1dc597
+# and published as https://github.com/openai/codex/releases/tag/rusty-v8-v152.2.0.
+# Its C++ binding (src/binding.cc) is part of the v8 crate listed with the Rust crates.
+
+[[component]]
+name = "V8"
+version = "15.2.124.1"
+license = "BSD-3-Clause"
+source = "https://github.com/v8/v8/tree/15.2.124.1"
+shipped = ["bin/codex-code-mode-host"]
+texts = ["third_party/v8/licenses/LICENSE", "third_party/v8/licenses/LICENSE.v8"]
+note = "Built by OpenAI into the prebuilt rusty_v8 152.2.0 archive (https://github.com/openai/codex/releases/tag/rusty-v8-v152.2.0), with OpenAI's Bazel build and portability patches and a backport of the upstream fix for CVE-2026-85046: the v8_*.patch files in https://github.com/openai/codex/tree/c6164c48d0eeb9bca1dff8e4dfc312df5b1dc597/patches."
+
+[[component]]
+name = "fdlibm, in V8"
+version = "15.2.124.1"
+license = "SunPro"
+source = "https://github.com/v8/v8/blob/15.2.124.1/src/base/ieee754.cc"
+shipped = ["bin/codex-code-mode-host"]
+texts = ["third_party/v8/licenses/LICENSE.fdlibm"]
+
+[[component]]
+name = "Strongtalk assembler, in V8"
+version = "15.2.124.1"
+license = "BSD-3-Clause"
+source = "https://github.com/v8/v8/blob/15.2.124.1/src/codegen/assembler.cc"
+shipped = ["bin/codex-code-mode-host"]
+texts = ["third_party/v8/licenses/LICENSE.strongtalk"]
+
+[[component]]
+name = "Chromium base code, in V8"
+version = "15.2.124.1"
+license = "BSD-3-Clause"
+source = "https://github.com/v8/v8/tree/15.2.124.1/src/base"
+shipped = ["bin/codex-code-mode-host"]
+texts = ["third_party/notices/texts/chromium/LICENSE"]
+note = "V8's src/base/debug/stack_trace_posix.cc and src/base/numerics headers are by The Chromium Authors."
+
+[[component]]
+name = "CPython list sort, in V8"
+version = "15.2.124.1"
+license = "PSF-2.0"
+source = "https://github.com/v8/v8/blob/15.2.124.1/third_party/v8/builtins/array-sort.tq"
+shipped = ["bin/codex-code-mode-host"]
+texts = ["third_party/notices/texts/cpython-list-sort/LICENSE"]
+note = "Copyright (c) 2001, 2002, 2003, 2004, 2005, 2006, 2007, 2008, 2009, 2010, 2011, 2012, 2013, 2014, 2015, 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025, 2026 Python Software Foundation; All Rights Reserved. Summary of changes: the V8 authors ported the list sort in CPython's Objects/listobject.c to V8's Torque language for Array.prototype.sort and toSorted. Turnhop made no further changes."
+
+[[component]]
+name = "rapidhash, in V8"
+version = "588978411df8683777429f729be5213eb1bfd5f3, as modified by Chromium and V8"
+license = "BSD-2-Clause; secret.h: Unlicense"
+source = "https://github.com/v8/v8/tree/15.2.124.1/third_party/rapidhash-v8"
+shipped = ["bin/codex-code-mode-host"]
+texts = ["third_party/notices/texts/rapidhash/LICENSE", "third_party/notices/texts/rapidhash/secret.h-notice.txt"]
+note = "V8's copy of Chromium's fork of https://github.com/Nicoshev/rapidhash at that revision."
+
+[[component]]
+name = "DFA UTF-8 decoder, in V8"
+version = "15.2.124.1"
+license = "MIT"
+source = "https://github.com/v8/v8/tree/15.2.124.1/third_party/utf8-decoder"
+shipped = ["bin/codex-code-mode-host"]
+texts = ["third_party/notices/texts/utf8-decoder/LICENSE"]
+
+[[component]]
+name = "xsum, in V8"
+version = "15.2.124.1"
+license = "MIT"
+source = "https://github.com/v8/v8/blob/15.2.124.1/src/builtins/builtins-math-xsum.cc"
+shipped = ["bin/codex-code-mode-host"]
+texts = ["third_party/notices/texts/xsum/builtins-math-xsum.cc-notice.txt"]
+note = "Adapted by the V8 authors from xsum.c and xsum.h at https://gitlab.com/radfordneal/xsum."
+
+[[component]]
+name = "SHA-256 from Google Omaha, in V8"
+version = "15.2.124.1"
+license = "Apache-2.0"
+source = "https://github.com/v8/v8/blob/15.2.124.1/src/utils/sha-256.cc"
+shipped = ["bin/codex-code-mode-host"]
+texts = ["third_party/notices/texts/omaha-sha256/sha-256.cc-notice.txt", "third_party/notices/spdx/Apache-2.0.txt"]
+
+[[component]]
+name = "Go math/big algorithms, in V8"
+version = "15.2.124.1"
+license = "BSD-3-Clause"
+source = "https://github.com/v8/v8/tree/15.2.124.1/src/bigint"
+shipped = ["bin/codex-code-mode-host"]
+texts = ["third_party/notices/texts/go/LICENSE"]
+note = "V8's BigInt division, Karatsuba multiplication and src/objects/bigint.cc adapt code copyright 2009 The Go Authors."
+
+[[component]]
+name = "Dart BigInt code, in V8"
+version = "15.2.124.1"
+license = "BSD-3-Clause"
+source = "https://github.com/v8/v8/blob/15.2.124.1/src/objects/bigint.cc"
+shipped = ["bin/codex-code-mode-host"]
+texts = ["third_party/notices/texts/dart/LICENSE"]
+note = "V8's src/objects/bigint.cc adapts code copyright (c) 2014 the Dart project authors."
+
+[[component]]
+name = "Abseil"
+version = "20250814.1"
+license = "Apache-2.0"
+source = "https://github.com/abseil/abseil-cpp/tree/20250814.1"
+shipped = ["bin/codex-code-mode-host"]
+texts = ["third_party/notices/texts/abseil/LICENSE"]
+
+[[component]]
+name = "ICU"
+version = "78.2"
+license = "Unicode-3.0, with the further terms in ICU's LICENSE"
+source = "https://chromium.googlesource.com/chromium/deps/icu/+/d578f2e8b7bd5938e21cfb6bf15c079e0aa5b738"
+shipped = ["bin/codex-code-mode-host"]
+texts = ["third_party/notices/texts/icu/LICENSE"]
+note = "ICU's common and i18n libraries. Its data, with the dictionaries and time zone data that ICU's LICENSE covers, comes from the deno_core_icudata crate."
+
+[[component]]
+name = "simdutf"
+version = "7.7.0"
+license = "Apache-2.0 OR MIT, distributed under MIT; src/scalar/utf8.h's fallback UTF-8 validator: Apache-2.0; include/simdutf/internal/isadetection.h: BSD-3-Clause"
+source = "https://github.com/simdutf/simdutf/tree/v7.7.0"
+shipped = ["bin/codex-code-mode-host"]
+texts = ["third_party/notices/texts/simdutf/LICENSE-MIT", "third_party/notices/spdx/Apache-2.0.txt", "third_party/notices/texts/simdutf/isadetection.h-notice.txt"]
+note = "Its fallback UTF-8 validator is based on Apache-2.0 code from Google Fuchsia."
+
+[[component]]
+name = "Highway"
+version = "1.2.0"
+license = "Apache-2.0 OR BSD-3-Clause"
+source = "https://github.com/google/highway/tree/1.2.0"
+shipped = ["bin/codex-code-mode-host"]
+texts = ["third_party/notices/texts/highway/LICENSE", "third_party/notices/texts/highway/LICENSE-BSD3"]
+
+[[component]]
+name = "fast_float"
+version = "8.0.2"
+license = "Apache-2.0 OR MIT OR BSL-1.0; distributed under MIT"
+source = "https://github.com/fastfloat/fast_float/tree/v8.0.2"
+shipped = ["bin/codex-code-mode-host"]
+texts = ["third_party/notices/texts/fast_float/LICENSE-MIT"]
+
+[[component]]
+name = "Dragonbox"
+version = "beeeef91cf6fef89a4d4ba5e95d47ca64ccb3a44"
+license = "Apache-2.0 WITH LLVM-exception OR BSL-1.0; distributed under BSL-1.0"
+source = "https://github.com/jk-jeon/dragonbox/tree/beeeef91cf6fef89a4d4ba5e95d47ca64ccb3a44"
+shipped = ["bin/codex-code-mode-host"]
+texts = ["third_party/notices/texts/dragonbox/LICENSE-Boost"]
+
+[[component]]
+name = "FP16"
+version = "3d2de1816307bac63c16a297e8c4dc501b4076df"
+license = "MIT"
+source = "https://github.com/Maratyszcza/FP16/tree/3d2de1816307bac63c16a297e8c4dc501b4076df"
+shipped = ["bin/codex-code-mode-host"]
+texts = ["third_party/notices/texts/fp16/LICENSE"]
+
+[[component]]
+name = "LLVM libc math"
+version = "75ae50cd48c8a9d70f552ccff040029968778da9"
+license = "Apache-2.0 WITH LLVM-exception"
+source = "https://chromium.googlesource.com/external/github.com/llvm/llvm-project/libc/+/75ae50cd48c8a9d70f552ccff040029968778da9"
+shipped = ["bin/codex-code-mode-host"]
+texts = ["third_party/notices/texts/llvm-libc/LICENSE.TXT"]
+
+[[component]]
+name = "libc++"
+version = "b16984ce99c702355a5b2b4c52574e82cec41fb9"
+license = "Apache-2.0 WITH LLVM-exception"
+source = "https://chromium.googlesource.com/external/github.com/llvm/llvm-project/libcxx/+/b16984ce99c702355a5b2b4c52574e82cec41fb9"
+shipped = ["bin/codex-code-mode-host"]
+texts = ["third_party/notices/texts/libcxx/LICENSE.TXT"]
+
+[[component]]
+name = "libc++abi"
+version = "8f11bb1d4438d0239d0dfc1bd9456a9f31629dda"
+license = "Apache-2.0 WITH LLVM-exception"
+source = "https://chromium.googlesource.com/external/github.com/llvm/llvm-project/libcxxabi/+/8f11bb1d4438d0239d0dfc1bd9456a9f31629dda"
+shipped = ["bin/codex-code-mode-host"]
+texts = ["third_party/notices/texts/libcxxabi/LICENSE.TXT"]
+
+# The helpers that the package copies unchanged from Codex 0.178.0: the
+# Bubblewrap sandbox (codex-resources/bwrap, built by OpenAI's release
+# workflow) and ripgrep 16.0.0 (codex-path/rg, the official release binary).
+
+[[component]]
+name = "Bubblewrap"
+version = "0.11.2"
+license = "LGPL-2.0-or-later"
+source = "https://github.com/containers/bubblewrap/tree/v0.11.2"
+shipped = ["codex-resources/bwrap"]
+texts = ["codex-rs/vendor/bubblewrap/COPYING"]
+note = "Copyright (C) 2016 Alexander Larsson. Its complete source code, with the Codex wrapper and the build files that compile it into the helper, is in this package's source directory."
+
+[[component]]
+name = "libcap"
+version = "2.75"
+license = "BSD-3-Clause OR GPL-2.0-only; distributed under BSD-3-Clause"
+source = "https://mirrors.edge.kernel.org/pub/linux/libs/security/linux-privs/libcap2/libcap-2.75.tar.xz"
+shipped = ["codex-resources/bwrap"]
+texts = ["third_party/notices/texts/libcap-2.75/License", "third_party/notices/texts/libcap-2.75/copyright-notices.txt"]
+
+[[component]]
+name = "musl"
+version = "1.2.5"
+license = "MIT"
+source = "https://musl.libc.org/releases/musl-1.2.5.tar.gz"
+shipped = ["codex-resources/bwrap"]
+texts = ["third_party/notices/texts/musl-1.2.5/COPYRIGHT"]
+note = "The C library of Rust 1.99.1's x86_64-unknown-linux-musl target, with Rust's security patches."
+
+[[component]]
+name = "musl"
+version = "1.2.6"
+license = "MIT"
+source = "https://musl.libc.org/releases/musl-1.2.6.tar.gz"
+shipped = ["codex-path/rg"]
+texts = ["third_party/notices/texts/musl-1.2.6/COPYRIGHT"]
+note = "The C library of the Rust nightly toolchain that built ripgrep, with Rust's security patches."
+
+[[component]]
+name = "LLVM libunwind"
+version = "from Rust 1.99.1"
+license = "Apache-2.0 WITH LLVM-exception"
+source = "https://github.com/rust-lang/llvm-project/tree/1b9c0d5ff9bbe7634aead059efe6b11a7eeba145/libunwind"
+shipped = ["codex-resources/bwrap"]
+texts = ["third_party/notices/texts/llvm-libunwind/LICENSE.TXT"]
+
+[[component]]
+name = "LLVM libunwind"
+version = "from Rust 1.102.0-nightly (bdf712ee8 2026-11-21)"
+license = "Apache-2.0 WITH LLVM-exception"
+source = "https://github.com/rust-lang/llvm-project/tree/08ec928a5bd1866f4008c8ad216166ca685fd380/libunwind"
+shipped = ["codex-path/rg"]
+texts = ["third_party/notices/texts/llvm-libunwind/LICENSE.TXT"]
+
+[[component]]
+name = "LLVM compiler-rt"
+version = "from Rust 1.99.1"
+license = "Apache-2.0 WITH LLVM-exception"
+source = "https://github.com/rust-lang/llvm-project/tree/1b9c0d5ff9bbe7634aead059efe6b11a7eeba145/compiler-rt"
+shipped = ["codex-resources/bwrap"]
+texts = ["third_party/notices/texts/llvm-compiler-rt/LICENSE.TXT"]
+note = "Its start-up objects."
+
+[[component]]
+name = "LLVM compiler-rt"
+version = "from Rust 1.102.0-nightly (bdf712ee8 2026-11-21)"
+license = "Apache-2.0 WITH LLVM-exception"
+source = "https://github.com/rust-lang/llvm-project/tree/08ec928a5bd1866f4008c8ad216166ca685fd380/compiler-rt"
+shipped = ["codex-path/rg"]
+texts = ["third_party/notices/texts/llvm-compiler-rt/LICENSE.TXT"]
+note = "Its start-up objects, and the C builtins in compiler_builtins."
+
+# The Rust standard library, statically linked into every Rust executable.
+[[component]]
+name = "Rust standard library"
+version = "1.99.1"
+license = "MIT OR Apache-2.0"
+source = "https://github.com/rust-lang/rust/tree/1.99.1/library"
+shipped = ["bin/codex-code-mode-host", "bin/codex-exec-server", "bin/turnhop", "codex-resources/bwrap"]
+texts = ["third_party/notices/texts/rust-58cf8f9c35b3/LICENSE-MIT", "third_party/notices/texts/rust-58cf8f9c35b3/LICENSE-APACHE", "third_party/notices/texts/rust-58cf8f9c35b3/COPYRIGHT"]
+note = "Its std::sync channels derive from Crossbeam, copyright 2019 The Crossbeam Project Developers."
+
+[[component]]
+name = "Rust standard library"
+version = "1.102.0-nightly (bdf712ee8 2026-11-21)"
+license = "MIT OR Apache-2.0"
+source = "https://github.com/rust-lang/rust/tree/bdf712ee87c22a2b5c60db2e1af8a63e3cfd1a2e/library"
+shipped = ["codex-path/rg"]
+texts = ["third_party/notices/texts/rust-bdf712ee87c2/LICENSE-MIT", "third_party/notices/texts/rust-bdf712ee87c2/LICENSE-APACHE", "third_party/notices/texts/rust-bdf712ee87c2/COPYRIGHT"]
+note = "Its std::sync channels derive from Crossbeam, copyright 2019 The Crossbeam Project Developers."
+
+[[component]]
+name = "backtrace-rs"
+version = "d902726a1dcdc1e1c66f73d1162181b5423c645b"
+license = "MIT OR Apache-2.0"
+source = "https://github.com/rust-lang/backtrace-rs/tree/d902726a1dcdc1e1c66f73d1162181b5423c645b"
+shipped = ["bin/codex-code-mode-host", "bin/codex-exec-server", "bin/turnhop", "codex-path/rg", "codex-resources/bwrap"]
+texts = ["third_party/notices/texts/backtrace-rs/LICENSE-MIT", "third_party/notices/texts/backtrace-rs/LICENSE-APACHE"]
+note = "Part of the Rust standard library."
+
+[[component]]
+name = "Unicode Character Database tables"
+version = "17.0.0"
+license = "Unicode-3.0"
+source = "https://github.com/rust-lang/rust/blob/1.99.1/library/core/src/unicode/unicode_data.rs"
+shipped = ["bin/codex-code-mode-host", "bin/codex-exec-server", "bin/turnhop", "codex-resources/bwrap"]
+texts = ["third_party/notices/texts/rust-58cf8f9c35b3/Unicode-3.0.txt"]
+note = "Part of the Rust 1.99.1 standard library."
+
+[[component]]
+name = "Unicode Character Database tables"
+version = "18.0.0"
+license = "Unicode-3.0"
+source = "https://github.com/rust-lang/rust/blob/bdf712ee87c22a2b5c60db2e1af8a63e3cfd1a2e/library/core/src/unicode/unicode_data.rs"
+shipped = ["codex-path/rg"]
+texts = ["third_party/notices/texts/rust-bdf712ee87c2/Unicode-3.0.txt"]
+note = "Part of the standard library of Rust 1.102.0-nightly (bdf712ee8 2026-11-21)."
+
+[[component]]
+name = "compiler_builtins"
+version = "0.1.160"
+license = "MIT AND Apache-2.0 WITH LLVM-exception AND (MIT OR Apache-2.0)"
+source = "https://github.com/rust-lang/rust/tree/1.99.1/library/compiler-builtins"
+shipped = ["bin/codex-code-mode-host", "bin/codex-exec-server", "bin/turnhop", "codex-path/rg"]
+texts = [
+    "third_party/notices/texts/compiler-builtins/LICENSE.txt",
+    "third_party/notices/texts/compiler-builtins/libm-LICENSE.txt",
+    "third_party/notices/texts/compiler-builtins/libm-cbrt.rs-notice.txt",
+]
+note = "Part of the Rust standard library: Rust 1.99.1's in the Turnhop executables, and the same version from https://github.com/rust-lang/rust/tree/bdf712ee87c22a2b5c60db2e1af8a63e3cfd1a2e/library/compiler-builtins in ripgrep. The license of its bundled libm and the notice of libm's CORE-MATH cube root, which bin/turnhop links, follow."
+
+[[component]]
+name = "addr2line"
+version = "0.27.1"
+license = "Apache-2.0 OR MIT"
+source = "https://crates.io/crates/addr2line/0.27.1"
+shipped = ["bin/codex-code-mode-host", "bin/codex-exec-server", "bin/turnhop", "codex-path/rg", "codex-resources/bwrap"]
+texts = ["third_party/notices/texts/rust-std-crates/addr2line-0.27.1/LICENSE-APACHE", "third_party/notices/texts/rust-std-crates/addr2line-0.27.1/LICENSE-MIT"]
+note = "A dependency of the Rust standard library."
+
+[[component]]
+name = "gimli"
+version = "0.34.0"
+license = "MIT OR Apache-2.0"
+source = "https://crates.io/crates/gimli/0.34.0"
+shipped = ["bin/codex-code-mode-host", "bin/codex-exec-server", "bin/turnhop", "codex-path/rg", "codex-resources/bwrap"]
+texts = ["third_party/notices/texts/rust-std-crates/gimli-0.34.0/LICENSE-APACHE", "third_party/notices/texts/rust-std-crates/gimli-0.34.0/LICENSE-MIT"]
+note = "A dependency of the Rust standard library."
+
+[[component]]
+name = "object"
+version = "0.39.1"
+license = "Apache-2.0 OR MIT"
+source = "https://crates.io/crates/object/0.39.1"
+shipped = ["bin/codex-code-mode-host", "bin/codex-exec-server", "bin/turnhop", "codex-path/rg", "codex-resources/bwrap"]
+texts = ["third_party/notices/texts/rust-std-crates/object-0.39.1/LICENSE-APACHE", "third_party/notices/texts/rust-std-crates/object-0.39.1/LICENSE-MIT"]
+note = "A dependency of the Rust standard library."
+
+[[component]]
+name = "miniz_oxide"
+version = "0.9.1"
+license = "MIT OR Zlib OR Apache-2.0"
+source = "https://crates.io/crates/miniz_oxide/0.9.1"
+shipped = ["bin/codex-code-mode-host", "bin/codex-exec-server", "bin/turnhop", "codex-path/rg", "codex-resources/bwrap"]
+texts = ["third_party/notices/texts/rust-std-crates/miniz_oxide-0.9.1/LICENSE", "third_party/notices/texts/rust-std-crates/miniz_oxide-0.9.1/LICENSE-APACHE.md", "third_party/notices/texts/rust-std-crates/miniz_oxide-0.9.1/LICENSE-MIT.md", "third_party/notices/texts/rust-std-crates/miniz_oxide-0.9.1/LICENSE-ZLIB.md"]
+note = "A dependency of the Rust standard library."
+
+[[component]]
+name = "adler2"
+version = "2.0.1"
+license = "0BSD OR MIT OR Apache-2.0"
+source = "https://crates.io/crates/adler2/2.0.1"
+shipped = ["bin/codex-code-mode-host", "bin/codex-exec-server", "bin/turnhop", "codex-path/rg", "codex-resources/bwrap"]
+texts = ["third_party/notices/texts/rust-std-crates/adler2-2.0.1/LICENSE-0BSD", "third_party/notices/texts/rust-std-crates/adler2-2.0.1/LICENSE-APACHE", "third_party/notices/texts/rust-std-crates/adler2-2.0.1/LICENSE-MIT"]
+note = "A dependency of the Rust standard library."
+
+[[component]]
+name = "rustc-demangle"
+version = "0.1.28"
+license = "MIT/Apache-2.0"
+source = "https://crates.io/crates/rustc-demangle/0.1.28"
+shipped = ["bin/codex-code-mode-host", "bin/codex-exec-server", "bin/turnhop", "codex-path/rg", "codex-resources/bwrap"]
+texts = ["third_party/notices/texts/rust-std-crates/rustc-demangle-0.1.28/LICENSE-APACHE", "third_party/notices/texts/rust-std-crates/rustc-demangle-0.1.28/LICENSE-MIT"]
+note = "A dependency of the Rust standard library."
+
+[[component]]
+name = "cfg-if"
+version = "1.0.4"
+license = "MIT OR Apache-2.0"
+source = "https://crates.io/crates/cfg-if/1.0.4"
+shipped = ["bin/codex-code-mode-host", "bin/codex-exec-server", "bin/turnhop", "codex-path/rg", "codex-resources/bwrap"]
+texts = ["third_party/notices/texts/rust-std-crates/cfg-if-1.0.4/LICENSE-APACHE", "third_party/notices/texts/rust-std-crates/cfg-if-1.0.4/LICENSE-MIT"]
+note = "A dependency of the Rust standard library."
+
+[[component]]
+name = "memchr"
+version = "2.8.3"
+license = "Unlicense OR MIT"
+source = "https://crates.io/crates/memchr/2.8.3"
+shipped = ["bin/codex-code-mode-host", "bin/codex-exec-server", "bin/turnhop", "codex-path/rg", "codex-resources/bwrap"]
+texts = ["third_party/notices/texts/rust-std-crates/memchr-2.8.3/COPYING", "third_party/notices/texts/rust-std-crates/memchr-2.8.3/LICENSE-MIT", "third_party/notices/texts/rust-std-crates/memchr-2.8.3/UNLICENSE"]
+note = "A dependency of the Rust standard library."
+
+[[component]]
+name = "libc"
+version = "0.2.189"
+license = "MIT OR Apache-2.0"
+source = "https://crates.io/crates/libc/0.2.189"
+shipped = ["bin/codex-code-mode-host", "bin/codex-exec-server", "bin/turnhop", "codex-resources/bwrap"]
+texts = ["third_party/notices/texts/rust-std-crates/libc-0.2.189/LICENSE-APACHE", "third_party/notices/texts/rust-std-crates/libc-0.2.189/LICENSE-MIT"]
+note = "A dependency of the Rust standard library."
+
+[[component]]
+name = "libc"
+version = "0.2.191"
+license = "MIT OR Apache-2.0"
+source = "https://crates.io/crates/libc/0.2.191"
+shipped = ["codex-path/rg"]
+texts = ["third_party/notices/texts/rust-std-crates/libc-0.2.191/LICENSE-APACHE", "third_party/notices/texts/rust-std-crates/libc-0.2.191/LICENSE-MIT"]
+note = "A dependency of the Rust standard library."
+
+[[component]]
+name = "hashbrown"
+version = "0.17.1"
+license = "MIT OR Apache-2.0"
+source = "https://crates.io/crates/hashbrown/0.17.1"
+shipped = ["bin/codex-code-mode-host", "bin/codex-exec-server", "bin/turnhop", "codex-path/rg"]
+texts = ["third_party/notices/texts/rust-std-crates/hashbrown-0.17.1/LICENSE-APACHE", "third_party/notices/texts/rust-std-crates/hashbrown-0.17.1/LICENSE-MIT"]
+note = "A dependency of the Rust standard library."
+
+# Third-party code adapted into Turnhop's own crates.
+[[component]]
+name = "path-absolutize"
+version = "3.1.1"
+license = "MIT"
+source = "https://crates.io/crates/path-absolutize/3.1.1"
+shipped = ["bin/codex-code-mode-host", "bin/codex-exec-server", "bin/turnhop"]
+texts = ["third_party/notices/texts/path-absolutize/LICENSE"]
+note = "Adapted in codex-rs/utils/absolute-path/src/absolutize.rs."
+
+# Native code that crates bundle.
+[[bundled]]
+crate = "pcre2-sys"
+texts = ["third_party/notices/texts/pcre2/LICENCE.md", "third_party/notices/texts/sljit/LICENSE"]
+note = "Contains PCRE2 10.46 (https://github.com/PCRE2Project/pcre2/tree/pcre2-10.46) with its sljit JIT compiler (https://github.com/zherczeg/sljit/tree/e51eabbfb8eabc6526f56e4e88b29fb10d1ee048)."
+
+[[bundled]]
+crate = "tikv-jemalloc-sys"
+files = ["jemalloc/COPYING"]
+note = "Contains jemalloc 5.3.1."
+
+# Code and data that crates bundle or derive from other projects, with the
+# license files and notices that their sources carry. An entry that names a
+# version applies to that version only, so an upgrade must be reviewed again.
+
+[[bundled]]
+crate = "regex-syntax"
+files = ["src/unicode_tables/LICENSE-UNICODE"]
+
+[[bundled]]
+crate = "tree-sitter"
+files = ["src/unicode/LICENSE"]
+
+[[bundled]]
+crate = "onig_sys"
+files = ["oniguruma/COPYING"]
+
+[[bundled]]
+crate = "bzip2-sys"
+files = ["bzip2-1.0.8/LICENSE"]
+
+[[bundled]]
+crate = "zstd-sys"
+files = ["zstd/LICENSE"]
+note = "Its bundled zstd C library may be used under the BSD license in zstd/LICENSE or under the GPL-2.0; Turnhop distributes it under the BSD license."
+
+[[bundled]]
+crate = "aws-lc-sys"
+version = "0.45.0"
+files = ["aws-lc/LICENSE", "aws-lc/third_party/fiat/LICENSE"]
+texts = ["third_party/notices/texts/jitterentropy/jitterentropy-LICENSE"]
+note = "Its AWS-LC includes the Jitter Entropy library, whose license file the crate omits. That license follows, from https://github.com/aws/aws-lc/tree/02561621ffa4cf17c0c4f70bc11a82df36b42ae9/third_party/jitterentropy/jitterentropy-library. AWS-LC's license elects its BSD terms."
+
+[[bundled]]
+crate = "aws-lc-rs"
+version = "1.18.1"
+texts = ["third_party/notices/texts/crates/aws-lc-rs-1.18.1/isc-file-notices.txt"]
+
+[[bundled]]
+crate = "ring"
+version = "0.17.14"
+files = [
+    "third_party/fiat/LICENSE",
+    "src/polyfill/once_cell/LICENSE-APACHE",
+    "src/polyfill/once_cell/LICENSE-MIT",
+]
+texts = ["third_party/notices/texts/ring-0.17.14/isc-file-notices.txt"]
+
+[[bundled]]
+crate = "rustls-webpki"
+version = "0.103.16"
+texts = ["third_party/notices/texts/crates/rustls-webpki-0.103.16/isc-file-notices.txt"]
+
+[[bundled]]
+crate = "rust-stemmers"
+files = ["algorithms/LICENSE"]
+
+[[bundled]]
+crate = "wayland-client"
+version = "0.31.12"
+texts = ["third_party/notices/texts/crates/wayland-client-0.31.12/protocol-notices.txt"]
+
+[[bundled]]
+crate = "wayland-protocols"
+version = "0.32.10"
+files = ["protocols/COPYING"]
+texts = ["third_party/notices/texts/crates/wayland-protocols-0.32.10/protocol-notices.txt"]
+
+[[bundled]]
+crate = "wayland-protocols-wlr"
+version = "0.3.10"
+texts = ["third_party/notices/texts/crates/wayland-protocols-wlr-0.3.10/protocol-notices.txt"]
+
+[[bundled]]
+crate = "x11rb-protocol"
+version = "0.13.2"
+texts = ["third_party/notices/texts/crates/x11rb-protocol-0.13.2/xcb-proto-notices.txt"]
+
+[[bundled]]
+crate = "sha1_smol"
+files = ["AUTHORS"]
+
+[[bundled]]
+crate = "unicode-bidi"
+files = ["AUTHORS"]
+
+[[bundled]]
+crate = "fancy-regex"
+files = ["AUTHORS"]
+
+[[bundled]]
+crate = "bstr"
+texts = ["third_party/notices/texts/rust-58cf8f9c35b3/Unicode-3.0.txt"]
+note = "Its Unicode segmentation tables (src/unicode/fsm) are derived from the Unicode Character Database, whose license follows."
+
+[[bundled]]
+crate = "two-face"
+texts = ["third_party/notices/texts/two-face-0.5.1/acknowledgements_full.md"]
+note = "Its compiled-in syntax and theme definitions come from the projects that its acknowledgements file credits. That file, from two-face's source repository at commit 61d1e8d42cfe3c80e5f3d1bc9a71a4a59ee9ebee, follows."
+
+[[bundled]]
+crate = "deno_core_icudata"
+texts = ["third_party/notices/texts/icu/LICENSE"]
+note = "Its data file is the ICU 78.2 common data, which is under the ICU license that follows."
+
+[[bundled]]
+crate = "libsqlite3-sys"
+note = "Its bundled SQLite 3.54.1 is in the public domain."
+
+[[bundled]]
+crate = "stop-words"
+files = ["src/nltk/README"]
+texts = ["third_party/notices/texts/snowball/LICENSE"]
+note = "Its stop-word lists are the NLTK stopwords corpus, whose README follows; the corpus states no license. Most lists come from the Snowball project's stop-word files as distributed with PostgreSQL, and the Snowball license follows."
+
+[[bundled]]
+crate = "deunicode"
+note = "Its README credits its transliteration data to Text::Unidecode by Sean M. Burke, Unicodey by Cal Henderson, gh-emoji and any_ascii."
+
+[[bundled]]
+crate = "difflib"
+note = "The repository's license file names Kevin B. Knapp; the crate's author is Dima Kudosh."
+
+[[bundled]]
+crate = "psl"
+texts = ["third_party/notices/spdx/MPL-2.0.txt"]
+note = "Its rules come from the Public Suffix List (https://publicsuffix.org/list/), which is under the Mozilla Public License 2.0. The crate's unmodified source, including the list, is available at https://static.crates.io/crates/psl/psl-2.1.184.crate."
+
+[[bundled]]
+crate = "self_cell"
+note = "Turnhop distributes it under the Apache License 2.0."
+
+[[bundled]]
+crate = "siphasher"
+version = "1.0.3"
+texts = ["third_party/notices/spdx/Apache-2.0.txt", "third_party/notices/spdx/MIT.txt"]
+note = "Its COPYING file names the MIT and Apache-2.0 licenses without their texts, and its source repository has none at https://github.com/jedisct1/rust-siphash/tree/451f67d73a772cba325728109bbfa247750ed076. The standard texts follow."
+
+[[bundled]]
+crate = "linux-keyutils"
+version = "0.2.4"
+note = "Those files were added to the repository after this release, for version 0.2.6; version 0.2.4 was published from commit 2e81f726ffd3c0165e11fcdbde279b5d8638f47d."
+
+[[bundled]]
+crate = "zmij"
+version = "1.0.19"
+texts = ["third_party/notices/texts/zmij-cpp/LICENSE"]
+note = "A port of Victor Zverovich's zmij (https://github.com/vitaut/zmij/tree/d8cb94516d0c480d6d70851ca677beae6ba721fc), whose license follows."
+
+[[bundled]]
+crate = "zmij"
+version = "1.0.23"
+texts = ["third_party/notices/texts/zmij-cpp/LICENSE"]
+note = "A port of Victor Zverovich's zmij (https://github.com/vitaut/zmij/tree/b32688a1849d1b8f092c1740c61a6b05ea4679ae), whose license follows."
+
+# Code that crates derive from other projects, with the notices in its source.
+[[bundled]]
+crate = "futures-channel"
+version = "0.3.34"
+texts = ["third_party/notices/texts/crates/futures-channel-0.3.34/mpsc-queue.rs-notice.txt"]
+
+[[bundled]]
+crate = "image"
+version = "0.25.9"
+texts = ["third_party/notices/texts/crates/image-0.25.9/jpeg-transform.rs-notice.txt"]
+note = "This software is based in part on the work of the Independent JPEG Group."
+
+[[bundled]]
+crate = "color_quant"
+version = "1.1.0"
+texts = ["third_party/notices/texts/crates/color_quant-1.1.0/neuquant-notice.txt"]
+
+[[bundled]]
+crate = "polyval"
+version = "0.6.2"
+texts = ["third_party/notices/texts/bearssl/BearSSL-LICENSE.txt"]
+note = "Its portable backend (src/backend/soft64.rs) is adapted from BearSSL's ghash_ctmul64.c, copyright (c) 2016 Thomas Pornin. BearSSL's license, from https://bearssl.org/gitweb/?p=BearSSL;a=blob;f=LICENSE.txt;hb=4b6046412, follows."
+
+[[bundled]]
+crate = "tower"
+version = "0.5.3"
+texts = ["third_party/notices/spdx/Apache-2.0.txt"]
+note = "Its src/load/peak_ewma.rs is derived from Finagle (https://github.com/twitter/finagle/blob/9cc08d15216497bb03a1cafda96b7266cfbbcff1/finagle-core/src/main/scala/com/twitter/finagle/loadbalancer/PeakEwma.scala), copyright 2017, Twitter Inc., which is under the Apache License 2.0 that follows."
+
+[[bundled]]
+crate = "tracing-subscriber"
+version = "0.3.22"
+texts = ["third_party/notices/texts/crates/tracing-subscriber-0.3.22/datetime.rs-notice.txt"]
+
+[[bundled]]
+crate = "tree-sitter-powershell"
+version = "0.26.4"
+texts = ["third_party/notices/texts/crates/tree-sitter-powershell-0.26.4/scanner.c-notice.txt"]
+
+[[bundled]]
+crate = "unsafe-libyaml"
+version = "0.2.11"
+texts = ["third_party/notices/texts/libyaml/libyaml-License"]
+note = "It is a translation of libyaml (https://github.com/yaml/libyaml/tree/2c891fc7a770e8ba2fec34fc6b545c672beb37e6) into Rust. libyaml's license, with its copyright notices, follows."
+
+[[bundled]]
+crate = "winnow"
+texts = ["third_party/notices/texts/nom/nom-LICENSE"]
+note = "Its README credits Geoffroy Couprie's nom as the original crate; nom's license follows."
+
+[[bundled]]
+crate = "serde_html_form"
+version = "0.3.2"
+texts = [
+    "third_party/notices/texts/serde_urlencoded/serde_urlencoded-LICENSE-MIT",
+    "third_party/notices/texts/castaway/castaway-LICENSE",
+]
+note = "It is a fork of serde_urlencoded, and its src/de/utils.rs copies code from castaway, copyright (c) 2021 Stephen M. Coakley. The MIT licenses of serde_urlencoded 0.7.1 and castaway 0.2.4 follow."
+
+# Rama forks code from other projects and lists those forks, with copies of
+# their licenses, at
+# https://github.com/plabayo/rama/tree/4733273a10a791762e2b7727850032b0c9b8536d/docs/thirdparty/fork.
+# The texts below are those copies, except hyper 0.14.27's. Each entry names
+# the forks that the crate's own source or that list places in the crate.
+# Rama's forks of paste and of include_dir's macro are in rama-macros, a
+# procedural macro that runs only during the build, so they are not listed.
+[[bundled]]
+crate = "rama-core"
+version = "0.3.0-alpha.4"
+texts = ["third_party/notices/texts/rama-forks-4733273a/tower-LICENSE"]
+note = "Rama's list of forks names tower (https://github.com/tower-rs/tower/tree/1992ebd196467deffe193d5a073db655492ce168) as the source of its Service and Layer traits and of several layers, which this crate holds; its Layer trait is a direct copy of tower-layer's. Tower's license follows."
+
+[[bundled]]
+crate = "rama-error"
+version = "0.3.0-alpha.4"
+texts = ["third_party/notices/texts/rama-forks-4733273a/axum-LICENSE"]
+note = "Rama's list of forks names axum (https://github.com/tokio-rs/axum/tree/061666a1116d853f9ca838fb2d0c668614a9f535) as the source of its Error and BoxError types, which this crate holds. Axum's license follows."
+
+[[bundled]]
+crate = "rama-http"
+version = "0.3.0-alpha.4"
+texts = [
+    "third_party/notices/texts/rama-forks-4733273a/tower-http-LICENSE",
+    "third_party/notices/texts/rama-forks-4733273a/axum-LICENSE",
+]
+note = "Rama's list of forks names tower-http (https://github.com/tower-rs/tower-http/tree/1a55dd83ab9e2268453018877a74ce2171f4701a) and axum (https://github.com/tokio-rs/axum/tree/061666a1116d853f9ca838fb2d0c668614a9f535) as the sources of its HTTP middleware and of its response and extractor code, which this crate holds; its HTTP rejection macros are also adapted from axum. The licenses of tower-http and axum follow."
+
+[[bundled]]
+crate = "rama-http-backend"
+version = "0.3.0-alpha.4"
+texts = [
+    "third_party/notices/texts/rama-forks-4733273a/hyper-LICENSE",
+    "third_party/notices/texts/rama-forks-4733273a/hyper-util-LICENSE",
+]
+note = "Its documentation describes it as permanently forked from hyper and related crates. The licenses of hyper (https://github.com/hyperium/hyper/tree/32b76f4742df62f4419b9f87ef464bc0b1c21e72) and hyper-util (https://github.com/hyperium/hyper-util/tree/66afc93debef02548c86e8454e6bc01cf4fca280), the forks that Rama's list names, follow."
+
+[[bundled]]
+crate = "rama-http-core"
+version = "0.3.0-alpha.4"
+texts = [
+    "third_party/notices/texts/rama-forks-4733273a/hyper-LICENSE",
+    "third_party/notices/texts/rama-forks-4733273a/hyper-util-LICENSE",
+    "third_party/notices/texts/rama-forks-4733273a/h2-LICENSE",
+]
+note = "It is forked from hyper (https://github.com/hyperium/hyper/tree/32b76f4742df62f4419b9f87ef464bc0b1c21e72) and hyper-util (https://github.com/hyperium/hyper-util/tree/66afc93debef02548c86e8454e6bc01cf4fca280), and it contains a fork of h2 (https://github.com/hyperium/h2/tree/e38678b1e2c465965f3ce5ec8d3040458415b376). Their licenses follow."
+
+[[bundled]]
+crate = "rama-http-headers"
+version = "0.3.0-alpha.4"
+texts = ["third_party/notices/texts/rama-forks-4733273a/headers-LICENSE"]
+note = "It is Rama's fork of headers (https://github.com/hyperium/headers/tree/de0b1a1e97d20f3667a346c4d5b5973d92ab58f9), whose license follows. Its Accept-Encoding parser is based on accept-encoding (https://github.com/http-rs/accept-encoding), which is licensed under MIT OR Apache-2.0."
+
+[[bundled]]
+crate = "rama-http-types"
+version = "0.3.0-alpha.4"
+texts = ["third_party/notices/texts/rama-forks-4733273a/axum-LICENSE"]
+note = "Its server-sent events module names axum (https://github.com/tokio-rs/axum/tree/061666a1116d853f9ca838fb2d0c668614a9f535) and Julian Popescu's eventsource-stream (https://github.com/jpopesculian/eventsource-stream/tree/3d46f1c758f9ee4681e9da0427556d24c53f9c01) as sources of adapted code. Axum's license follows; eventsource-stream, licensed under MIT OR Apache-2.0, is listed separately."
+
+[[bundled]]
+crate = "rama-net"
+version = "0.3.0-alpha.4"
+texts = ["third_party/notices/texts/rama-forks-4733273a/tls-parser-LICENSE-MIT"]
+note = "Its TLS ClientHello parser is forked from tls-parser (https://github.com/rusticata/tls-parser/tree/65a2fe0b86f09235515337c501c8a512db1c6dba), which is licensed under MIT OR Apache-2.0 and whose MIT license follows. Its normalize_path function is copied from Cargo (https://github.com/rust-lang/cargo/blob/fede83ccf973457de319ba6fa0e36ead454d2e20/src/cargo/util/paths.rs#L61), which is licensed under MIT OR Apache-2.0."
+
+[[bundled]]
+crate = "rama-tcp"
+version = "0.3.0-alpha.4"
+texts = ["third_party/notices/texts/hyper/hyper-0.14.27-LICENSE"]
+note = "Its handling of errors when accepting connections is taken from hyper 0.14.27 (https://github.com/hyperium/hyper/blob/v0.14.27/src/server/tcp.rs#L186), whose license follows."
+
+[[bundled]]
+crate = "rama-utils"
+version = "0.3.0-alpha.4"
+texts = [
+    "third_party/notices/texts/rama-forks-4733273a/rust-utf8-LICENSE",
+    "third_party/notices/texts/rama-forks-4733273a/nonempty-LICENSE",
+    "third_party/notices/texts/rama-forks-4733273a/arcstr-LICENSE",
+    "third_party/notices/texts/rama-forks-4733273a/include_dir-LICENSE",
+]
+note = "It contains code forked from Simon Sapin's rust-utf8 (https://github.com/SimonSapin/rust-utf8/tree/218fea2b57b0e4c3de9fa17a376fcc4a4c0d08f3), nonempty (https://github.com/cloudhead/nonempty/tree/95d5cb131262b12bbe55366cbbd48096f9a05493) and arcstr (https://github.com/thomcc/arcstr/tree/faa7692b0d6662bb177b3aefa80a6a13f897554d), and the run-time part of Rama's fork of include_dir (https://github.com/Michael-F-Bryan/include_dir/tree/d742c6fffce99ee89da91b934e7ce6fb2a82680c). Their licenses follow."
+
+[[crate_texts]]
+crate = "age"
+version = "0.12.1"
+files = ["third_party/notices/texts/crates/age-0.12.1/LICENSE-APACHE", "third_party/notices/texts/crates/age-0.12.1/LICENSE-MIT"]
+origin = "https://github.com/str4d/rage/tree/7a854c9c8c02dab2ebea19e02e6693a5730a8b2a"
+
+[[crate_texts]]
+crate = "age-core"
+version = "0.12.0"
+files = ["third_party/notices/texts/crates/age-core-0.12.0/LICENSE-APACHE", "third_party/notices/texts/crates/age-core-0.12.0/LICENSE-MIT"]
+origin = "https://github.com/str4d/rage/tree/f6383f367e9aa514a3b5fbce7feede08a425d647"
+
+[[crate_texts]]
+crate = "base64-simd"
+version = "0.8.0"
+files = ["third_party/notices/texts/crates/base64-simd-0.8.0/LICENSE"]
+origin = "https://github.com/Nugine/simd/tree/d74c030d9dc4f3cae02146d1f497ff62726ef09a"
+
+[[crate_texts]]
+crate = "etherparse"
+version = "0.21.1"
+files = ["third_party/notices/texts/crates/etherparse-0.21.1/LICENSE-APACHE", "third_party/notices/texts/crates/etherparse-0.21.1/LICENSE-MIT"]
+origin = "https://github.com/JulianSchmid/etherparse/tree/bdfcb9b3bd53ba1f740a3a06cc58029a13495d89"
+
+[[crate_texts]]
+crate = "flatbuffers"
+version = "25.12.19"
+files = ["third_party/notices/texts/crates/flatbuffers-25.12.19/LICENSE"]
+origin = "https://github.com/google/flatbuffers/tree/7e163021e59cca4f8e1e35a7c828b5c6b7915953"
+
+[[crate_texts]]
+crate = "fluent-langneg"
+version = "0.13.1"
+files = ["third_party/notices/texts/crates/fluent-langneg-0.13.1/LICENSE-APACHE", "third_party/notices/texts/crates/fluent-langneg-0.13.1/LICENSE-MIT"]
+origin = "https://github.com/projectfluent/fluent-langneg-rs/tree/7fdc590466ea63ca2367ac10fb1b881fe561f1a8"
+
+[[crate_texts]]
+crate = "include_dir"
+version = "0.7.4"
+files = ["third_party/notices/texts/crates/include_dir-0.7.4/LICENSE"]
+origin = "https://github.com/Michael-F-Bryan/include_dir/tree/d742c6fffce99ee89da91b934e7ce6fb2a82680c"
+
+[[crate_texts]]
+crate = "intl_pluralrules"
+version = "7.0.2"
+files = ["third_party/notices/texts/crates/intl_pluralrules-7.0.2/LICENSE-APACHE", "third_party/notices/texts/crates/intl_pluralrules-7.0.2/LICENSE-MIT"]
+origin = "https://github.com/zbraniecki/pluralrules/tree/d0715d5b7cca72e228d6e6c4de154bd30dfdd06a/intl_pluralrules"
+
+[[crate_texts]]
+crate = "mxc-sdk"
+version = "1.1.0"
+files = ["third_party/notices/texts/crates/mxc-sdk-1.1.0/LICENSE.md"]
+origin = "https://github.com/microsoft/mxc/tree/c66201839d63cae2239db5e92f1f1d6076cf5181"
+
+[[crate_texts]]
+crate = "opentelemetry"
+version = "0.31.0"
+files = ["third_party/notices/texts/crates/opentelemetry-0.31.0/LICENSE"]
+origin = "https://github.com/open-telemetry/opentelemetry-rust/tree/285dc925f98403ff426acc70968f104dc820d4f2"
+
+[[crate_texts]]
+crate = "opentelemetry-appender-tracing"
+version = "0.31.1"
+files = ["third_party/notices/texts/crates/opentelemetry-appender-tracing-0.31.1/LICENSE"]
+origin = "https://github.com/open-telemetry/opentelemetry-rust/tree/00f97c948e95beb7b2c966fcdb5f946c2a89baeb"
+
+[[crate_texts]]
+crate = "opentelemetry-http"
+version = "0.31.0"
+files = ["third_party/notices/texts/crates/opentelemetry-http-0.31.0/LICENSE"]
+origin = "https://github.com/open-telemetry/opentelemetry-rust/tree/285dc925f98403ff426acc70968f104dc820d4f2"
+
+[[crate_texts]]
+crate = "opentelemetry-otlp"
+version = "0.31.0"
+files = ["third_party/notices/texts/crates/opentelemetry-otlp-0.31.0/LICENSE"]
+origin = "https://github.com/open-telemetry/opentelemetry-rust/tree/285dc925f98403ff426acc70968f104dc820d4f2"
+
+[[crate_texts]]
+crate = "opentelemetry-proto"
+version = "0.31.0"
+files = ["third_party/notices/texts/crates/opentelemetry-proto-0.31.0/LICENSE"]
+origin = "https://github.com/open-telemetry/opentelemetry-rust/tree/285dc925f98403ff426acc70968f104dc820d4f2"
+
+[[crate_texts]]
+crate = "opentelemetry-semantic-conventions"
+version = "0.31.0"
+files = ["third_party/notices/texts/crates/opentelemetry-semantic-conventions-0.31.0/LICENSE"]
+origin = "https://github.com/open-telemetry/opentelemetry-rust/tree/285dc925f98403ff426acc70968f104dc820d4f2"
+
+[[crate_texts]]
+crate = "opentelemetry_sdk"
+version = "0.31.0"
+files = ["third_party/notices/texts/crates/opentelemetry_sdk-0.31.0/LICENSE"]
+origin = "https://github.com/open-telemetry/opentelemetry-rust/tree/285dc925f98403ff426acc70968f104dc820d4f2"
+
+[[crate_texts]]
+crate = "pagable"
+version = "0.4.1"
+files = ["third_party/notices/texts/crates/pagable-0.4.1/LICENSE"]
+origin = "https://github.com/facebook/starlark-rust/tree/8978f3cd91b2908e1e61f6b58f84293097abf8f1"
+
+[[crate_texts]]
+crate = "rama-core"
+version = "0.3.0-alpha.4"
+files = ["third_party/notices/texts/crates/rama-core-0.3.0-alpha.4/LICENSE-APACHE", "third_party/notices/texts/crates/rama-core-0.3.0-alpha.4/LICENSE-MIT"]
+origin = "https://github.com/plabayo/rama/tree/4733273a10a791762e2b7727850032b0c9b8536d"
+
+[[crate_texts]]
+crate = "rama-dns"
+version = "0.3.0-alpha.4"
+files = ["third_party/notices/texts/crates/rama-dns-0.3.0-alpha.4/LICENSE-APACHE", "third_party/notices/texts/crates/rama-dns-0.3.0-alpha.4/LICENSE-MIT"]
+origin = "https://github.com/plabayo/rama/tree/4733273a10a791762e2b7727850032b0c9b8536d"
+
+[[crate_texts]]
+crate = "rama-error"
+version = "0.3.0-alpha.4"
+files = ["third_party/notices/texts/crates/rama-error-0.3.0-alpha.4/LICENSE-APACHE", "third_party/notices/texts/crates/rama-error-0.3.0-alpha.4/LICENSE-MIT"]
+origin = "https://github.com/plabayo/rama/tree/4733273a10a791762e2b7727850032b0c9b8536d"
+
+[[crate_texts]]
+crate = "rama-http"
+version = "0.3.0-alpha.4"
+files = ["third_party/notices/texts/crates/rama-http-0.3.0-alpha.4/LICENSE-APACHE", "third_party/notices/texts/crates/rama-http-0.3.0-alpha.4/LICENSE-MIT"]
+origin = "https://github.com/plabayo/rama/tree/4733273a10a791762e2b7727850032b0c9b8536d"
+
+[[crate_texts]]
+crate = "rama-http-backend"
+version = "0.3.0-alpha.4"
+files = ["third_party/notices/texts/crates/rama-http-backend-0.3.0-alpha.4/LICENSE-APACHE", "third_party/notices/texts/crates/rama-http-backend-0.3.0-alpha.4/LICENSE-MIT"]
+origin = "https://github.com/plabayo/rama/tree/4733273a10a791762e2b7727850032b0c9b8536d"
+
+[[crate_texts]]
+crate = "rama-http-core"
+version = "0.3.0-alpha.4"
+files = ["third_party/notices/texts/crates/rama-http-core-0.3.0-alpha.4/LICENSE-APACHE", "third_party/notices/texts/crates/rama-http-core-0.3.0-alpha.4/LICENSE-MIT"]
+origin = "https://github.com/plabayo/rama/tree/4733273a10a791762e2b7727850032b0c9b8536d"
+
+[[crate_texts]]
+crate = "rama-http-headers"
+version = "0.3.0-alpha.4"
+files = ["third_party/notices/texts/crates/rama-http-headers-0.3.0-alpha.4/LICENSE-APACHE", "third_party/notices/texts/crates/rama-http-headers-0.3.0-alpha.4/LICENSE-MIT"]
+origin = "https://github.com/plabayo/rama/tree/4733273a10a791762e2b7727850032b0c9b8536d"
+
+[[crate_texts]]
+crate = "rama-http-types"
+version = "0.3.0-alpha.4"
+files = ["third_party/notices/texts/crates/rama-http-types-0.3.0-alpha.4/LICENSE-APACHE", "third_party/notices/texts/crates/rama-http-types-0.3.0-alpha.4/LICENSE-MIT"]
+origin = "https://github.com/plabayo/rama/tree/4733273a10a791762e2b7727850032b0c9b8536d"
+
+[[crate_texts]]
+crate = "rama-net"
+version = "0.3.0-alpha.4"
+files = ["third_party/notices/texts/crates/rama-net-0.3.0-alpha.4/LICENSE-APACHE", "third_party/notices/texts/crates/rama-net-0.3.0-alpha.4/LICENSE-MIT"]
+origin = "https://github.com/plabayo/rama/tree/4733273a10a791762e2b7727850032b0c9b8536d"
+
+[[crate_texts]]
+crate = "rama-socks5"
+version = "0.3.0-alpha.4"
+files = ["third_party/notices/texts/crates/rama-socks5-0.3.0-alpha.4/LICENSE-APACHE", "third_party/notices/texts/crates/rama-socks5-0.3.0-alpha.4/LICENSE-MIT"]
+origin = "https://github.com/plabayo/rama/tree/4733273a10a791762e2b7727850032b0c9b8536d"
+
+[[crate_texts]]
+crate = "rama-tcp"
+version = "0.3.0-alpha.4"
+files = ["third_party/notices/texts/crates/rama-tcp-0.3.0-alpha.4/LICENSE-APACHE", "third_party/notices/texts/crates/rama-tcp-0.3.0-alpha.4/LICENSE-MIT"]
+origin = "https://github.com/plabayo/rama/tree/4733273a10a791762e2b7727850032b0c9b8536d"
+
+[[crate_texts]]
+crate = "rama-tls-rustls"
+version = "0.3.0-alpha.4"
+files = ["third_party/notices/texts/crates/rama-tls-rustls-0.3.0-alpha.4/LICENSE-APACHE", "third_party/notices/texts/crates/rama-tls-rustls-0.3.0-alpha.4/LICENSE-MIT"]
+origin = "https://github.com/plabayo/rama/tree/4733273a10a791762e2b7727850032b0c9b8536d"
+
+[[crate_texts]]
+crate = "rama-udp"
+version = "0.3.0-alpha.4"
+files = ["third_party/notices/texts/crates/rama-udp-0.3.0-alpha.4/LICENSE-APACHE", "third_party/notices/texts/crates/rama-udp-0.3.0-alpha.4/LICENSE-MIT"]
+origin = "https://github.com/plabayo/rama/tree/4733273a10a791762e2b7727850032b0c9b8536d"
+
+[[crate_texts]]
+crate = "rama-unix"
+version = "0.3.0-alpha.4"
+files = ["third_party/notices/texts/crates/rama-unix-0.3.0-alpha.4/LICENSE-APACHE", "third_party/notices/texts/crates/rama-unix-0.3.0-alpha.4/LICENSE-MIT"]
+origin = "https://github.com/plabayo/rama/tree/4733273a10a791762e2b7727850032b0c9b8536d"
+
+[[crate_texts]]
+crate = "rama-utils"
+version = "0.3.0-alpha.4"
+files = ["third_party/notices/texts/crates/rama-utils-0.3.0-alpha.4/LICENSE-APACHE", "third_party/notices/texts/crates/rama-utils-0.3.0-alpha.4/LICENSE-MIT"]
+origin = "https://github.com/plabayo/rama/tree/4733273a10a791762e2b7727850032b0c9b8536d"
+
+[[crate_texts]]
+crate = "runfiles"
+version = "0.1.0"
+files = ["third_party/notices/texts/crates/runfiles-0.1.0/LICENSE.txt"]
+origin = "https://github.com/dzbarsky/rules_rust/tree/b56cbaa8465e74127f1ea216f813cd377295ad81"
+
+[[crate_texts]]
+crate = "sorted_vector_map"
+version = "0.2.1"
+files = ["third_party/notices/texts/crates/sorted_vector_map-0.2.1/LICENSE-APACHE", "third_party/notices/texts/crates/sorted_vector_map-0.2.1/LICENSE-MIT"]
+origin = "https://github.com/facebookexperimental/rust-shed/tree/756ae7daba100d194aa0260131937b7d96672549"
+
+[[crate_texts]]
+crate = "spiffe"
+version = "0.18.0"
+files = ["third_party/notices/texts/crates/spiffe-0.18.0/LICENSE"]
+origin = "https://github.com/maxlambrecht/rust-spiffe/tree/c955befd609a31d8d87bc2d8778969b56e31502d"
+
+[[crate_texts]]
+crate = "starlark"
+version = "0.14.2"
+files = ["third_party/notices/texts/crates/starlark-0.14.2/LICENSE"]
+origin = "https://github.com/facebook/starlark-rust/tree/0c8d107ab963362ba47ee3ab9e0173bc39bd101d"
+
+[[crate_texts]]
+crate = "starlark_map"
+version = "0.14.2"
+files = ["third_party/notices/texts/crates/starlark_map-0.14.2/LICENSE"]
+origin = "https://github.com/facebook/starlark-rust/tree/0c8d107ab963362ba47ee3ab9e0173bc39bd101d"
+
+[[crate_texts]]
+crate = "starlark_syntax"
+version = "0.14.2"
+files = ["third_party/notices/texts/crates/starlark_syntax-0.14.2/LICENSE"]
+origin = "https://github.com/facebook/starlark-rust/tree/0c8d107ab963362ba47ee3ab9e0173bc39bd101d"
+
+[[crate_texts]]
+crate = "tonic-prost"
+version = "0.14.3"
+files = ["third_party/notices/texts/crates/tonic-prost-0.14.3/LICENSE"]
+origin = "https://github.com/hyperium/tonic/tree/ed4bafc35af7a284357cf4e77e26b9c3eb0266ca"
+
+[[crate_texts]]
+crate = "tree-sitter"
+version = "0.25.10"
+files = ["third_party/notices/texts/crates/tree-sitter-0.25.10/LICENSE"]
+origin = "https://github.com/tree-sitter/tree-sitter/tree/da6fe9beb4f7f67beb75914ca8e0d48ae48d6406"
+
+[[crate_texts]]
+crate = "ts-rs"
+version = "11.1.0"
+files = ["third_party/notices/texts/crates/ts-rs-11.1.0/LICENSE"]
+origin = "https://github.com/Aleph-Alpha/ts-rs/tree/1dce5297090804082e9639d2b7d851ba815aa359"
+
+[[crate_texts]]
+crate = "vsimd"
+version = "0.8.0"
+files = ["third_party/notices/texts/crates/vsimd-0.8.0/LICENSE"]
+origin = "https://github.com/Nugine/simd/tree/d74c030d9dc4f3cae02146d1f497ff62726ef09a"
+
+[[crate_texts]]
+crate = "vtparse"
+version = "0.6.2"
+files = ["third_party/notices/texts/crates/vtparse-0.6.2/LICENSE.md"]
+origin = "https://github.com/wez/wezterm/tree/edeae72b5fc55c7fa4aa1d08bbefd08c5493f757"
+
+[[crate_texts]]
+crate = "allocative"
+version = "0.3.6"
+files = ["third_party/notices/texts/crates/allocative-0.3.6/LICENSE-APACHE"]
+origin = "https://github.com/facebookexperimental/allocative/tree/c256f0bb074252ded51614aaa73a9a41cb38a2a4"
+
+[[crate_texts]]
+crate = "difflib"
+version = "0.4.0"
+files = ["third_party/notices/texts/crates/difflib-0.4.0/LICENSE"]
+origin = "https://github.com/DimaKudosh/difflib/tree/f035fb8e656f27119e23eca9d5b996df14f3885e"
+
+[[crate_texts]]
+crate = "display_container"
+version = "0.9.0"
+files = ["third_party/notices/texts/crates/display_container-0.9.0/LICENSE-APACHE", "third_party/notices/texts/crates/display_container-0.9.0/LICENSE-MIT"]
+origin = "https://github.com/facebookincubator/gazebo/tree/7c9c7304a1dbd451e9e448749228e88de1c193ce"
+
+[[crate_texts]]
+crate = "lock_free_hashtable"
+version = "0.1.4"
+files = ["third_party/notices/texts/crates/lock_free_hashtable-0.1.4/LICENSE-APACHE", "third_party/notices/texts/crates/lock_free_hashtable-0.1.4/LICENSE-MIT", "third_party/notices/texts/crates/lock_free_hashtable-0.1.4/NOTICE"]
+origin = "https://github.com/facebook/buck2/tree/4eaa8182dafdd408e692ae95155b2d0e39012d3a"
+
+[[crate_texts]]
+crate = "static_interner"
+version = "0.1.2"
+files = ["third_party/notices/texts/crates/static_interner-0.1.2/LICENSE-APACHE", "third_party/notices/texts/crates/static_interner-0.1.2/LICENSE-MIT", "third_party/notices/texts/crates/static_interner-0.1.2/NOTICE"]
+origin = "https://github.com/facebook/buck2/tree/4eaa8182dafdd408e692ae95155b2d0e39012d3a"
+
+[[crate_texts]]
+crate = "strong_hash"
+version = "0.1.0"
+files = ["third_party/notices/texts/crates/strong_hash-0.1.0/LICENSE-APACHE", "third_party/notices/texts/crates/strong_hash-0.1.0/LICENSE-MIT", "third_party/notices/texts/crates/strong_hash-0.1.0/NOTICE"]
+origin = "https://github.com/facebook/buck2/tree/4eaa8182dafdd408e692ae95155b2d0e39012d3a"
+
+[[crate_texts]]
+crate = "linux-keyutils"
+version = "0.2.4"
+files = [
+    "third_party/notices/texts/crates/linux-keyutils-0.2.4/LICENSE-APACHE",
+    "third_party/notices/texts/crates/linux-keyutils-0.2.4/LICENSE-MIT",
+]
+origin = "https://github.com/landhb/linux-keyutils/tree/179685688da97cecb30aa34ff22bb586cf628496"
+
+[[crate_texts]]
+crate = "cookie-factory"
+version = "0.3.3"
+files = ["third_party/notices/texts/crates/cookie-factory-0.3.3/LICENSES/MIT.txt"]
+origin = "https://github.com/rust-bakery/cookie-factory/tree/d36b805dbd7dd65f2df947235c5bcc573afe2c76"
+
+# Crates whose package and source repository have no license file: the
+# generator attaches the standard text of the declared license.
+[[crate_texts]]
+crate = "debugserver-types"
+version = "0.5.0"
+files = []
+checked = "https://github.com/Marwes/debugserver-types/tree/d444f163123af5b4fbce7375d1afead7e9b8a224"
+
+[[crate_texts]]
+crate = "deno_core_icudata"
+version = "0.78.0"
+files = []
+checked = "https://github.com/denoland/deno_core_icudata/tree/9adfc1019ed4fce2e873c8bc7aebec09928010c8"
+
+[[crate_texts]]
+crate = "eventsource-stream"
+version = "0.2.3"
+files = []
+checked = "https://github.com/jpopesculian/eventsource-stream/tree/3d46f1c758f9ee4681e9da0427556d24c53f9c01"
+
+# fxhash 0.2.1 records no commit, and its repository has no tags; this is its latest commit.
+[[crate_texts]]
+crate = "fxhash"
+version = "0.2.1"
+files = []
+checked = "https://github.com/cbreeden/fxhash/tree/a03cbf42dde010250adef75908f109be197d982b"
+
+[[crate_texts]]
+crate = "io_tee"
+version = "0.1.1"
+files = []
+checked = "https://github.com/TheOnlyMrCat/io_tee/tree/8a7adecebf3429cbc58a0368751d1851dfaf58ed"
+
+[[crate_texts]]
+crate = "socks5-protocol"
+version = "0.3.5"
+files = []
+checked = "https://github.com/spacemeowx2/socks5-protocol/tree/d973ef497969db7048e942898a3ac04a8a9cf3e8"

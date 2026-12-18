@@ -1,5 +1,5 @@
 ---
-# Modified by the Turnhop project from OpenAI Codex 0.177.4.
+# Modified by the Turnhop project from OpenAI Codex.
 source: tui/src/chatwidget/tests/exec_flow.rs
 expression: blob
 ---

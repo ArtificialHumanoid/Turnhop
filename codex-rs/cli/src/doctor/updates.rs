@@ -1,3 +1,5 @@
+// Modified by the Turnhop project from OpenAI Codex.
+
 //! Diagnoses whether Codex update paths target the running installation.
 //!
 //! Update diagnostics combine cached version metadata, install-channel hints,
@@ -51,6 +53,9 @@ const DESKTOP_UPDATE_URL: &str =
 /// warning instead of failing doctor outright; update freshness is useful
 /// support context but should not mask more direct install/config failures.
 pub(super) async fn updates_check(config: &Config) -> DoctorCheck {
+    if let Some(version) = codex_tui::turnhop_version() {
+        return turnhop_updates_check(version);
+    }
     let current_exe = std::env::current_exe().ok();
     let install_context = doctor_install_context(current_exe.as_deref());
     let mut details = vec![
@@ -91,6 +96,21 @@ pub(super) async fn updates_check(config: &Config) -> DoctorCheck {
     }
 
     DoctorCheck::new("updates.status", "updates", status, summary).details(details)
+}
+
+/// Turnhop updates are manual. Codex releases and package managers do not
+/// install Turnhop, so doctor neither probes nor recommends them.
+fn turnhop_updates_check(version: &str) -> DoctorCheck {
+    DoctorCheck::new(
+        "updates.status",
+        "updates",
+        CheckStatus::Ok,
+        "Turnhop updates are manual".to_string(),
+    )
+    .details(vec![
+        format!("Turnhop version: {version}"),
+        "update action: manual (see README.md in the Turnhop package)".to_string(),
+    ])
 }
 
 #[cfg(any(target_os = "macos", target_os = "windows"))]
@@ -675,6 +695,27 @@ mod tests {
             ),
         )
         .expect("staged app metadata should be created");
+    }
+
+    #[test]
+    fn turnhop_updates_are_manual_and_never_offer_codex_releases() {
+        let check = turnhop_updates_check("0.178.0-turnhop.0");
+        assert_eq!(check.id, "updates.status");
+        assert_eq!(check.status, CheckStatus::Ok);
+        assert_eq!(
+            check.details,
+            vec![
+                "Turnhop version: 0.178.0-turnhop.0".to_string(),
+                "update action: manual (see README.md in the Turnhop package)".to_string(),
+            ]
+        );
+        // Without a latest-version status, the report adds no update note.
+        assert!(
+            !check
+                .details
+                .iter()
+                .any(|detail| detail.contains("latest version") || detail.contains("@openai/codex"))
+        );
     }
 
     #[test]

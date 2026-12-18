@@ -1,4 +1,4 @@
-// Modified by the Turnhop project from OpenAI Codex 0.177.4.
+// Modified by the Turnhop project from OpenAI Codex.
 
 use std::fs::File;
 use std::io::Read;
@@ -568,7 +568,7 @@ impl PtyCodex {
         }
     }
 
-    fn composer_prompt(&self) -> &'static str {
+    pub(super) fn composer_prompt(&self) -> &'static str {
         if self.turnhop {
             "Ask Turnhop to do anything"
         } else {

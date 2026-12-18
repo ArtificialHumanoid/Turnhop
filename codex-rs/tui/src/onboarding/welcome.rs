@@ -1,4 +1,4 @@
-// Modified by the Turnhop project from OpenAI Codex 0.177.4.
+// Modified by the Turnhop project from OpenAI Codex.
 
 //! Shared welcome header for the existing sign-in and Bedrock onboarding pickers.
 //! The logo occupies a fixed stage so its motion never shifts the choices below it.

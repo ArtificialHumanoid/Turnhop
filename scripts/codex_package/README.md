@@ -1,6 +1,6 @@
 # Codex package builder
 
-Modified by the Turnhop project from OpenAI Codex 0.177.4.
+Modified by the Turnhop project from OpenAI Codex.
 
 This package contains the implementation behind `scripts/build_codex_package.py`.
 The top-level script is the stable executable entry point; these modules keep the
@@ -52,13 +52,22 @@ the version in `codex-package.json`. Both Codex variants default to
 
 Use `--variant turnhop` for the independent [Turnhop package](../../docs/turnhop.md).
 It builds the same Cargo target as Codex and stages it as `bin/turnhop`.
-Use the client and helpers built from the same revision of this fork.
-For each upstream version, the first Turnhop prerelease starts at
-`-turnhop.0`. The builder appends that suffix to the workspace version
-by default. For subsequent prereleases, pass the full version with
-`--package-version` and increment the final number.
+Use the client, code-mode host and executor built from the same revision of
+this fork.
+The default version adds `-turnhop.0` to a stable workspace version.
+If the workspace already has prerelease identifiers, it appends
+`.turnhop.0` to them. For example, `1.2.3-alpha.3` becomes
+`1.2.3-alpha.3.turnhop.0`. Build metadata stays at the end. For a second
+build on the same upstream version, increment the final Turnhop number
+and pass the full version with `--package-version`.
 Both Linux formats include the user guide, LICENSE, NOTICE, third-party
-licenses and the bundled Bubblewrap sources. Check the extracted
+licenses and the bundled Bubblewrap sources. `THIRD-PARTY-NOTICES.txt` lists
+every third-party component in the packaged executables with its license
+texts. After changing `codex-rs/Cargo.lock`, the V8 archive or a helper, update
+`third_party/notices/components.toml` and regenerate the file with
+`third_party_notices.py`, as its docstring describes; `test_third_party_notices.py`
+fails when the lockfile, the configuration or a vendored text has changed since
+the file was generated. Check the extracted
 entrypoint's version, help and completion output before distribution.
 
 For `x86_64-unknown-linux-gnu`, the builder also writes a native npm manifest
@@ -67,13 +76,31 @@ inside the staged package directory and test the resulting local tarball
 in an empty prefix. Only `turnhop` should appear in the prefix's `bin`
 directory. The two helpers, ripgrep and bubblewrap stay inside the package.
 
-On Linux, the Turnhop builder finalizes Bubblewrap first and passes its
-SHA-256 digest to Cargo when building the client and executor. For a
-prebuilt helper, supply `--bwrap-bin` and verify its source matches the
-vendored copy. If building the client or executor separately, export
+`THIRD-PARTY-NOTICES.txt` describes one package: `x86_64-unknown-linux-gnu`
+with the Bubblewrap and ripgrep helpers that the Codex release of the same
+version ships in `codex-package-x86_64-unknown-linux-musl.tar.gz`. The
+builder therefore refuses a Turnhop package for another target or without
+`--bwrap-bin`. Pass that release's `codex-resources/bwrap` after checking
+that `codex-rs/bwrap` and `codex-rs/vendor` match its tag. Packaging a
+helper built from source, or another target, needs notices generated for it
+first. Another target also needs a change to `TURNHOP_PACKAGE_TARGET` in
+`cli.py`. Without `--rg-bin`, the builder fetches the ripgrep release that
+Codex ships.
+
+The builder passes the helper's SHA-256 digest to Cargo when it builds the
+client and executor. If building them separately, export
 `CODEX_BWRAP_SHA256="$(sha256sum "$bwrap" | cut -d' ' -f1)"` before their
-Cargo build, where `$bwrap` points to that exact finalized file. The builder
-checks both packaged binaries for the digest, including on cross-builds.
+Cargo build, where `$bwrap` points to that exact helper. The builder checks
+both packaged binaries for the digest. For example, from the repository root,
+with those binaries in `$bin` and that Codex archive extracted in `$codex`:
+
+```sh
+just assemble-codex-package --variant turnhop --target x86_64-unknown-linux-gnu \
+  --entrypoint-bin "$bin/codex" --code-mode-host-bin "$bin/codex-code-mode-host" \
+  --exec-server-bin "$bin/codex-exec-server" --strip all \
+  --bwrap-bin "$codex/codex-resources/bwrap" --rg-bin "$codex/codex-path/rg" \
+  --package-dir dist/turnhop --archive-output dist/turnhop.tar.gz
+```
 
 On the target Linux host, test each extracted package from the repository
 root. This exercises both sandbox entrypoints with an intact helper and
@@ -85,8 +112,7 @@ TURNHOP_TEST_PACKAGE=/path/to/extracted python3 -m unittest scripts/codex_packag
 
 ## Source-built artifacts
 
-The builder groups missing binaries in one `cargo build` command per package,
-except for the initial Linux Turnhop helper build described above.
+The builder groups missing binaries in one `cargo build` command per package.
 
 - all targets: the selected entrypoint, unless `--entrypoint-bin` is provided
 - all targets: `codex-code-mode-host`, unless `--code-mode-host-bin` is provided
@@ -128,12 +154,11 @@ corresponding resource flags: `--bwrap-bin` for Linux packages, and
 Windows packages. This keeps package archive creation as a pure staging step
 after signing instead of rebuilding resources.
 
-When the builder source-builds an entrypoint for a Darwin or Linux target, it
-downloads and verifies the matching Codex-built V8 release pair before invoking
-Cargo and sets `RUSTY_V8_ARCHIVE` plus `RUSTY_V8_SRC_BINDING_PATH` for that
-build. Windows targets keep Cargo's release-build MSVC artifact path. Explicit
-overrides remain authoritative when both variables are already set. Set
-`V8_FROM_SOURCE=1` to leave the build with the `v8` crate source-build path.
+When the builder compiles `codex-code-mode-host`, it uses Bazel to build the
+target's sandboxed V8 archive and generated Rust bindings, then passes both to
+Cargo. Supplying `--code-mode-host-bin` skips this step even when Cargo needs to
+build other binaries. To build without Bazel, set `V8_FROM_SOURCE=1` or supply
+both `RUSTY_V8_ARCHIVE` and `RUSTY_V8_SRC_BINDING_PATH`.
 
 `rg` is not built from this repository, so the builder fetches it from the
 DotSlash manifest at `scripts/codex_package/rg`. Downloaded archives are cached

@@ -1,4 +1,4 @@
-// Modified by the Turnhop project from OpenAI Codex 0.177.4.
+// Modified by the Turnhop project from OpenAI Codex.
 
 //! Explicit recovery from local-daemon incompatibility. Restart is managed-only,
 //! requires a fresh confirmation, and is followed by one compatibility check, never a loop.

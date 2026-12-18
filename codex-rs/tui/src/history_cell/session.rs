@@ -1,4 +1,4 @@
-// Modified by the Turnhop project from OpenAI Codex 0.177.4.
+// Modified by the Turnhop project from OpenAI Codex.
 
 //! Session headers, onboarding guidance, and transcript cards.
 
@@ -223,42 +223,7 @@ pub(crate) fn new_session_info(
     ));
     let mut parts: Vec<Box<dyn HistoryCell>> = vec![Box::new(header)];
 
-    if is_first_event && local_settings.tui.show_tooltips {
-        // Help lines below the header (new copy and list)
-        let help_lines: Vec<Line<'static>> = vec![
-            "  To get started, describe a task or try one of these commands:"
-                .dim()
-                .into(),
-            Line::from(""),
-            Line::from(vec![
-                "  ".into(),
-                "/init".into(),
-                " - create an AGENTS.md file with instructions for Codex".dim(),
-            ]),
-            Line::from(vec![
-                "  ".into(),
-                "/status".into(),
-                " - show current session configuration".dim(),
-            ]),
-            Line::from(vec![
-                "  ".into(),
-                "/permissions".into(),
-                " - choose what Codex is allowed to do".dim(),
-            ]),
-            Line::from(vec![
-                "  ".into(),
-                "/model".into(),
-                " - choose what model and reasoning effort to use".dim(),
-            ]),
-            Line::from(vec![
-                "  ".into(),
-                "/review".into(),
-                " - review any changes and find issues".dim(),
-            ]),
-        ];
-
-        parts.push(Box::new(PlainHistoryCell { lines: help_lines }));
-    } else if !is_first_event {
+    if !is_first_event {
         if local_settings.tui.show_tooltips
             && let Some(tooltips) = tooltip_override
                 .or_else(|| tooltips::get_tooltip(auth_plan, &local_settings.tui.keymap))
@@ -277,6 +242,41 @@ pub(crate) fn new_session_info(
     }
 
     SessionInfoCell(CompositeHistoryCell { parts })
+}
+
+/// Live guidance for the first session. Keep it out of terminal scrollback.
+pub(crate) fn getting_started() -> PlainHistoryCell {
+    PlainHistoryCell::new(vec![
+        "  To get started, describe a task or try one of these commands:"
+            .dim()
+            .into(),
+        Line::from(""),
+        Line::from(vec![
+            "  ".into(),
+            "/init".into(),
+            " - create an AGENTS.md file with instructions for Codex".dim(),
+        ]),
+        Line::from(vec![
+            "  ".into(),
+            "/status".into(),
+            " - show current session configuration".dim(),
+        ]),
+        Line::from(vec![
+            "  ".into(),
+            "/permissions".into(),
+            " - choose what Codex is allowed to do".dim(),
+        ]),
+        Line::from(vec![
+            "  ".into(),
+            "/model".into(),
+            " - choose what model and reasoning effort to use".dim(),
+        ]),
+        Line::from(vec![
+            "  ".into(),
+            "/review".into(),
+            " - review any changes and find issues".dim(),
+        ]),
+    ])
 }
 
 pub(crate) fn is_yolo_mode(config: &Config) -> bool {
@@ -415,7 +415,7 @@ impl HistoryCell for SessionHeaderHistoryCell {
     }
 
     fn raw_lines(&self) -> Vec<Line<'static>> {
-        let (title, version) = product_header(&self.version);
+        let (title, version) = product_header(self.version);
         let mut lines = vec![
             Line::from(format!("{title} (v{version})")),
             Line::from(format!(

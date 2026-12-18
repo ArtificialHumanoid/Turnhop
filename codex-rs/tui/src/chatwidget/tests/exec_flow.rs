@@ -1,4 +1,4 @@
-// Modified by the Turnhop project from OpenAI Codex 0.177.4.
+// Modified by the Turnhop project from OpenAI Codex.
 
 use super::*;
 use codex_app_server_protocol::ThreadItem;

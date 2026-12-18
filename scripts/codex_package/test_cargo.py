@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Modified by the Turnhop project from OpenAI Codex 0.177.4.
+# Modified by the Turnhop project from OpenAI Codex.
 
 from pathlib import Path
 import hashlib
@@ -25,7 +25,6 @@ class SourceBinariesForTargetTest(unittest.TestCase):
             helper = touch_file(root / "helper")
             with (
                 patch("codex_package.cargo.cargo_profile_output_dir", return_value=root),
-                patch("codex_package.cargo.resolve_codex_v8_cargo_env", return_value={}),
                 patch("codex_package.cargo.subprocess.run") as cargo,
             ):
                 outputs = build_source_binaries(
@@ -53,6 +52,7 @@ class SourceBinariesForTargetTest(unittest.TestCase):
             bwrap = root / "bwrap"
             touch_file(root / "codex")
             touch_file(root / "codex-exec-server")
+            touch_file(root / "codex-code-mode-host")
 
             def build(cmd, **kwargs):
                 if "bwrap" in cmd:
@@ -62,7 +62,7 @@ class SourceBinariesForTargetTest(unittest.TestCase):
                 patch.dict(os.environ, CODEX_BWRAP_SHA256="stale"),
                 patch("codex_package.cargo.cargo_profile_output_dir", return_value=root),
                 patch(
-                    "codex_package.cargo.resolve_codex_v8_cargo_env",
+                    "codex_package.cargo.cargo_v8_env",
                     return_value={"V8": "ok"},
                 ),
                 patch("codex_package.cargo.subprocess.run", side_effect=build) as cargo,
@@ -73,7 +73,7 @@ class SourceBinariesForTargetTest(unittest.TestCase):
                     cargo="cargo",
                     profile="release",
                     entrypoint_bin=None,
-                    code_mode_host_bin=touch_file(root / "host"),
+                    code_mode_host_bin=None,
                     exec_server_bin=None,
                     bwrap_bin=None,
                     codex_command_runner_bin=None,
@@ -191,6 +191,49 @@ class SourceBinariesForTargetTest(unittest.TestCase):
             ),
             ["codex-code-mode-host", "codex-exec-server"],
         )
+
+    def test_only_a_source_built_host_requests_the_bazel_pair(self) -> None:
+        spec = TARGET_SPECS["aarch64-apple-darwin"]
+        pair = {"RUSTY_V8_ARCHIVE": "built.a", "RUSTY_V8_SRC_BINDING_PATH": "built.rs"}
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            output = root / spec.target / "debug"
+            output.mkdir(parents=True)
+            for name in ("codex", "codex-code-mode-host", "codex-exec-server"):
+                touch_file(output / name)
+            for host in (None, output / "codex-code-mode-host"):
+                with (
+                    self.subTest(host=host),
+                    patch.dict(
+                        os.environ,
+                        {"CARGO_TARGET_DIR": directory, "RUSTY_V8_ARCHIVE": "old.a"},
+                    ),
+                    patch(
+                        "codex_package.cargo.cargo_v8_env",
+                        return_value=pair,
+                    ) as resolve,
+                    patch("codex_package.cargo.subprocess.run") as cargo_run,
+                ):
+                    build_source_binaries(
+                        spec,
+                        PACKAGE_VARIANTS["codex"],
+                        cargo="cargo",
+                        profile="dev",
+                        entrypoint_bin=None,
+                        code_mode_host_bin=host,
+                        exec_server_bin=None,
+                        bwrap_bin=None,
+                        codex_command_runner_bin=None,
+                        codex_windows_sandbox_setup_bin=None,
+                    )
+                    env = cargo_run.call_args.kwargs["env"]
+                    if host is None:
+                        resolve.assert_called_once_with(spec.target)
+                        self.assertEqual({key: env[key] for key in pair}, pair)
+                        self.assertEqual(os.environ["RUSTY_V8_ARCHIVE"], "old.a")
+                    else:
+                        resolve.assert_not_called()
+                        self.assertIsNone(env)
 
     def test_build_uses_prebuilt_windows_helpers_without_running_cargo(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:

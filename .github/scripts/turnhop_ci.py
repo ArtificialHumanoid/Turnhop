@@ -70,6 +70,12 @@ def plan(event, requested):
         "bazel_build": builds,
         "argument_lint": lint,
         "voice": systems,
+        "cargo_v8": systems
+        + [
+            dict(row, target=row["target"].removesuffix("gnu") + "musl")
+            for row in systems
+            if row["target"].endswith("-linux-gnu")
+        ],
         "lint": [dict(row, profile="dev") for row in systems]
         + [dict(row, profile="release") for row in release],
         # V8 on Windows has a separate source build.

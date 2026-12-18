@@ -1,4 +1,4 @@
-# Modified by the Turnhop project from OpenAI Codex 0.177.4.
+# Modified by the Turnhop project from OpenAI Codex.
 """Archive writers for canonical Codex package directories."""
 
 import shutil
@@ -15,7 +15,13 @@ from .targets import REPO_ROOT
 ZSTD_DOTSLASH = REPO_ROOT / ".github" / "workflows" / "zstd"
 
 
-def write_archive(package_dir: Path, archive_path: Path, *, force: bool) -> None:
+def write_archive(
+    package_dir: Path,
+    archive_path: Path,
+    *,
+    force: bool,
+    fast_compression: bool = False,
+) -> None:
     if is_relative_to(archive_path, package_dir):
         raise RuntimeError(
             f"Archive output must be outside the package directory: {archive_path}"
@@ -29,9 +35,13 @@ def write_archive(package_dir: Path, archive_path: Path, *, force: bool) -> None
 
     archive_format = archive_format_for_path(archive_path)
     if archive_format == "tar.gz":
-        write_tar_archive(package_dir, archive_path, mode="w:gz")
+        write_tar_archive(
+            package_dir, archive_path, mode="w:gz", fast_compression=fast_compression
+        )
     elif archive_format == "tar.zst":
-        write_tar_zst_archive(package_dir, archive_path)
+        write_tar_zst_archive(
+            package_dir, archive_path, fast_compression=fast_compression
+        )
     elif archive_format == "zip":
         write_zip_archive(package_dir, archive_path)
     else:
@@ -59,13 +69,16 @@ def archive_format_for_path(path: Path) -> str:
     )
 
 
-def write_tar_archive(package_dir: Path, archive_path: Path, *, mode: str) -> None:
+def write_tar_archive(
+    package_dir: Path, archive_path: Path, *, mode: str, fast_compression: bool = False
+) -> None:
     def omit_local_owner(entry: tarfile.TarInfo) -> tarfile.TarInfo:
         entry.uid = entry.gid = 0
         entry.uname = entry.gname = ""
         return entry
 
-    options = {"compresslevel": 6} if mode == "w:gz" else {}
+    gzip_level = 1 if fast_compression else 6
+    options = {"compresslevel": gzip_level} if mode == "w:gz" else {}
     with tarfile.open(archive_path, mode, **options) as archive:
         for path in package_entries(package_dir):
             archive.add(
@@ -76,14 +89,17 @@ def write_tar_archive(package_dir: Path, archive_path: Path, *, mode: str) -> No
             )
 
 
-def write_tar_zst_archive(package_dir: Path, archive_path: Path) -> None:
+def write_tar_zst_archive(
+    package_dir: Path, archive_path: Path, *, fast_compression: bool = False
+) -> None:
     zstd_command = resolve_zstd_command()
+    level = "-1" if fast_compression else "-19"
 
     with tempfile.TemporaryDirectory(prefix="codex-package-archive-") as temp_dir_str:
         tar_path = Path(temp_dir_str) / "package.tar"
         write_tar_archive(package_dir, tar_path, mode="w")
         subprocess.check_call(
-            [*zstd_command, "-T0", "-19", "-f", str(tar_path), "-o", str(archive_path)]
+            [*zstd_command, "-T0", level, "-f", str(tar_path), "-o", str(archive_path)]
         )
 
 

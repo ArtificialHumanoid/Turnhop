@@ -4,7 +4,7 @@ members = ["bwrap"]
 resolver = "3"
 
 [workspace.package]
-version = "0.177.4"
+version = "0.178.0"
 edition = "2024"
 license = "Apache-2.0"
 

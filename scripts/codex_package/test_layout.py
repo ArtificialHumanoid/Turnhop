@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Modified by the Turnhop project from OpenAI Codex 0.177.4.
+# Modified by the Turnhop project from OpenAI Codex.
 
 from pathlib import Path
 import hashlib
@@ -22,6 +22,8 @@ from codex_package.targets import PACKAGE_VARIANTS
 from codex_package.targets import PackageInputs
 from codex_package.targets import TARGET_SPECS
 from codex_package.targets import default_target
+from codex_package.turnhop import turnhop_files
+from codex_package.version import read_workspace_version
 
 
 def turnhop_inputs(root: Path) -> PackageInputs:
@@ -68,7 +70,8 @@ class PackageLayoutTest(unittest.TestCase):
             )
             self.assertIn("# Turnhop", (package / "README.md").read_text())
             for name in (
-                "LICENSE", "NOTICE", "README.md", "licenses/ratatui/LICENSE",
+                "LICENSE", "NOTICE", "README.md", "THIRD-PARTY-NOTICES.txt",
+                "licenses/ratatui/LICENSE",
                 "licenses/v8/LICENSE", "licenses/v8/LICENSE.v8", "licenses/rusty_v8/LICENSE",
                 "source/vendor/bubblewrap/COPYING", "source/vendor/bubblewrap/bubblewrap.c",
                 "source/Cargo.toml", "source/bwrap/build.rs", "source/bwrap/src/main.rs",
@@ -110,6 +113,12 @@ class PackageLayoutTest(unittest.TestCase):
                             validate_package_dir(package, variant, spec)
                     finally:
                         path.write_bytes(original)
+
+    def test_bundled_bwrap_workspace_carries_the_codex_version(self) -> None:
+        # The shipped bwrap crate inherits its version from this manifest.
+        spec = TARGET_SPECS["x86_64-unknown-linux-gnu"]
+        manifest = turnhop_files(spec)["source/Cargo.toml"].read_text()
+        self.assertIn(f'version = "{read_workspace_version()}"', manifest.splitlines())
 
     def test_turnhop_musl_archive_does_not_advertise_a_glibc_package(self) -> None:
         variant = PACKAGE_VARIANTS["turnhop"]
