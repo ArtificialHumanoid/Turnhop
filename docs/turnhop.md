@@ -45,8 +45,10 @@ settings. If none is available it runs an embedded server. Turnhop never
 starts, stops, restarts or updates the shared background server. Its
 `/daemon` menu shows the server and leaves those actions to Codex, and
 `turnhop app-server daemon` and `turnhop remote-control` refuse them with
-the matching `codex` command. Use `--no-daemon` to force the embedded
-server or `--remote` to select a server explicitly.
+the matching `codex` command. As in Codex, `/rc` turns remote control of a
+running shared server on or off and pairs devices with it, and that setting
+applies to Codex too. Use `--no-daemon` to force the embedded server or
+`--remote` to select a server explicitly.
 
 ## Working across conversations
 

@@ -3,10 +3,10 @@ header = """
 THIRD-PARTY NOTICES FOR TURNHOP
 
 Turnhop is licensed under the Apache License, Version 2.0; see LICENSE and
-NOTICE. The executables and helpers in this package are built with the
-third-party software listed below. For Rust crates, the list covers each
-executable's whole run-time dependency graph, so it can include crates whose
-code the linker leaves out.
+NOTICE. The executables and helpers in this x86-64 Linux package are built
+with the third-party software listed below. For Rust crates, the list covers
+each executable's whole run-time dependency graph, so it can include crates
+whose code the linker leaves out.
 
 Each entry gives the component's version, its license as its authors declare
 it, where its source can be obtained and which files in this package include
@@ -41,8 +41,10 @@ binaries = [
 
 # The Bubblewrap helper's Rust wrapper, built for musl. The package copies the
 # helper from Codex 0.178.0. Turnhop's codex-rs/Cargo.lock differs from the
-# lockfile at that release only in the version numbers of workspace members, so
-# this is the graph that the release built the helper from.
+# lockfile at that release only in the versions of workspace members, a comment
+# and codex-exec's dependency on another workspace member, none of which changes
+# the helper's third-party crates. So this is the graph that the release built
+# the helper from.
 [[cargo]]
 workspace = "codex-rs"
 target = "x86_64-unknown-linux-musl"

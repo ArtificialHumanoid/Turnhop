@@ -52,7 +52,8 @@ the version in `codex-package.json`. Both Codex variants default to
 
 Use `--variant turnhop` for the independent [Turnhop package](../../docs/turnhop.md).
 It builds the same Cargo target as Codex and stages it as `bin/turnhop`.
-Use the client and helpers built from the same revision of this fork.
+Use the client, code-mode host and executor built from the same revision of
+this fork.
 The default version adds `-turnhop.0` to a stable workspace version.
 If the workspace already has prerelease identifiers, it appends
 `.turnhop.0` to them. For example, `1.2.3-alpha.3` becomes
@@ -75,13 +76,29 @@ inside the staged package directory and test the resulting local tarball
 in an empty prefix. Only `turnhop` should appear in the prefix's `bin`
 directory. The two helpers, ripgrep and bubblewrap stay inside the package.
 
-On Linux, the Turnhop builder finalizes Bubblewrap first and passes its
-SHA-256 digest to Cargo when building the client and executor. For a
-prebuilt helper, supply `--bwrap-bin` and verify its source matches the
-vendored copy. If building the client or executor separately, export
+`THIRD-PARTY-NOTICES.txt` describes one package: `x86_64-unknown-linux-gnu`
+with the Bubblewrap and ripgrep helpers that the Codex release of the same
+version ships. The builder therefore refuses a Turnhop package for another
+target or without `--bwrap-bin`. Pass that release's `codex-resources/bwrap`
+after checking that `codex-rs/bwrap` and `codex-rs/vendor` match its tag.
+Generate notices for another target or a helper built from source before
+packaging it. Without `--rg-bin`, the builder fetches the ripgrep release
+that Codex ships.
+
+The builder passes the helper's SHA-256 digest to Cargo when it builds the
+client and executor. If building them separately, export
 `CODEX_BWRAP_SHA256="$(sha256sum "$bwrap" | cut -d' ' -f1)"` before their
-Cargo build, where `$bwrap` points to that exact finalized file. The builder
-checks both packaged binaries for the digest, including on cross-builds.
+Cargo build, where `$bwrap` points to that exact helper. The builder checks
+both packaged binaries for the digest. For example, with those binaries in
+`$bin` and the Codex release package extracted in `$codex`:
+
+```sh
+python3 scripts/build_codex_package.py --variant turnhop --target x86_64-unknown-linux-gnu \
+  --entrypoint-bin "$bin/codex" --code-mode-host-bin "$bin/codex-code-mode-host" \
+  --exec-server-bin "$bin/codex-exec-server" --strip all \
+  --bwrap-bin "$codex/codex-resources/bwrap" --rg-bin "$codex/codex-path/rg" \
+  --package-dir dist/turnhop --archive-output dist/turnhop.tar.gz
+```
 
 On the target Linux host, test each extracted package from the repository
 root. This exercises both sandbox entrypoints with an intact helper and
@@ -93,8 +110,7 @@ TURNHOP_TEST_PACKAGE=/path/to/extracted python3 -m unittest scripts/codex_packag
 
 ## Source-built artifacts
 
-The builder groups missing binaries in one `cargo build` command per package,
-except for the initial Linux Turnhop helper build described above.
+The builder groups missing binaries in one `cargo build` command per package.
 
 - all targets: the selected entrypoint, unless `--entrypoint-bin` is provided
 - all targets: `codex-code-mode-host`, unless `--code-mode-host-bin` is provided

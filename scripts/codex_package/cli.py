@@ -23,6 +23,9 @@ from .version import read_workspace_version
 
 TURNHOP_INITIAL_REVISION = "turnhop.0"
 
+# The only target that third_party/notices/THIRD-PARTY-NOTICES.txt describes.
+TURNHOP_PACKAGE_TARGET = "x86_64-unknown-linux-gnu"
+
 # Release pipelines run this builder with system Python, so avoid new dependencies.
 SEMVER_PATTERN = re.compile(
     r"(?P<major>0|[1-9][0-9]*)\."
@@ -214,6 +217,8 @@ def assemble_package(args: argparse.Namespace) -> Path:
     """Build the directory before optional downstream additions and archiving."""
     spec = TARGET_SPECS[getattr(args, "target", None) or default_target()]
     variant = PACKAGE_VARIANTS[args.variant]
+    if variant.name == "turnhop":
+        check_turnhop_inputs(args, spec.target)
     package_dir_arg = getattr(args, "package_dir", None)
     package_dir = (
         package_dir_arg.resolve()
@@ -281,6 +286,29 @@ def assemble_package(args: argparse.Namespace) -> Path:
             strip_binary(package_dir / "bin" / filename, spec, tool=args.strip_tool)
     validate_package_dir(package_dir, variant, spec)
     return package_dir
+
+
+def check_turnhop_inputs(args: argparse.Namespace, target: str) -> None:
+    """Refuse a Turnhop package that its third-party notices do not describe.
+
+    THIRD-PARTY-NOTICES.txt lists the components of the x86_64-unknown-linux-gnu
+    package, whose Bubblewrap helper is the one that the Codex release of the
+    same version ships. Another target, or a helper built from source, contains
+    other components, so its notices would have to be generated first.
+    """
+    if target != TURNHOP_PACKAGE_TARGET:
+        raise RuntimeError(
+            f"Turnhop packages are built for {TURNHOP_PACKAGE_TARGET} only, the "
+            f"target that THIRD-PARTY-NOTICES.txt describes. Pass --target "
+            f"{TURNHOP_PACKAGE_TARGET}, or generate notices for {target} first."
+        )
+    if args.bwrap_bin is None:
+        raise RuntimeError(
+            "Must specify --bwrap-bin for a Turnhop package: pass the bwrap "
+            "helper from the Codex release of the same version, which "
+            "THIRD-PARTY-NOTICES.txt describes. A helper built from source "
+            "contains other components."
+        )
 
 
 def archive_package(package_dir: Path, args: argparse.Namespace) -> None:

@@ -1,10 +1,10 @@
 THIRD-PARTY NOTICES FOR TURNHOP
 
 Turnhop is licensed under the Apache License, Version 2.0; see LICENSE and
-NOTICE. The executables and helpers in this package are built with the
-third-party software listed below. For Rust crates, the list covers each
-executable's whole run-time dependency graph, so it can include crates whose
-code the linker leaves out.
+NOTICE. The executables and helpers in this x86-64 Linux package are built
+with the third-party software listed below. For Rust crates, the list covers
+each executable's whole run-time dependency graph, so it can include crates
+whose code the linker leaves out.
 
 Each entry gives the component's version, its license as its authors declare
 it, where its source can be obtained and which files in this package include
@@ -26,7 +26,7 @@ workflow builds it with Rust 1.99.1, Zig 0.14.0 and libcap 2.75, as set out in
 https://github.com/openai/codex/tree/1009efd55b938f3e7c7e04d2ca19e4e54b2d389d
 
 Generated from (SHA-256):
-  third_party/notices/components.toml 6bd3f525d9cdf2a9451ddaafd6fc2b722361807c605b60fc5e5282a7e7d26f20
+  third_party/notices/components.toml 4c43c28500d0a62b02f4e3542618b314d1df7cdb58ed07ae7f47d9175dae149a
   codex-rs/Cargo.lock 767b7c7218d67023cca70d3c1fdc61c7fa06b333702125657e3b3618619d9cae
   ripgrep 16.0.0 Cargo.lock 4216c9689e2f80812a51abde30731dbbf5f36d404fda3945bb50f10973336361
 
