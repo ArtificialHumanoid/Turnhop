@@ -32,14 +32,26 @@ class GeneratorTest(unittest.TestCase):
     def test_license_files_are_top_level_or_in_a_licenses_directory(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             crate = Path(tmp)
-            for name in ("LICENSE-MIT", "COPYING", "NOTICE", "README.md", "src/LICENSE"):
+            for name in (
+                "LICENSE-MIT",
+                "COPYING",
+                "NOTICE",
+                "README.md",
+                "src/LICENSE",
+            ):
                 write(crate / name, name)
             write(crate / "LICENSES/Apache-2.0.txt", "apache")
             write(crate / "docs/terms.txt", "declared")
             found = notices.license_files(crate, "docs/terms.txt")
             self.assertEqual(
                 [notices.text_label(path, crate) for path in found],
-                ["COPYING", "docs/terms.txt", "LICENSE-MIT", "LICENSES/Apache-2.0.txt", "NOTICE"],
+                [
+                    "COPYING",
+                    "docs/terms.txt",
+                    "LICENSE-MIT",
+                    "LICENSES/Apache-2.0.txt",
+                    "NOTICE",
+                ],
             )
 
     def test_standard_texts_cover_each_license_in_an_expression(self) -> None:
@@ -59,8 +71,12 @@ class GeneratorTest(unittest.TestCase):
                 notices.spdx_texts("BSD-3-Clause", spdx)
 
     def test_identical_texts_are_printed_once_for_all_their_users(self) -> None:
-        first = notices.Component("alpha", "1.0.0", "MIT", "a", {"bin/x"}, [("LICENSE", "same")])
-        second = notices.Component("beta", "2.0.0", "MIT", "b", {"bin/y"}, [("COPYING", "same")])
+        first = notices.Component(
+            "alpha", "1.0.0", "MIT", "a", {"bin/x"}, [("LICENSE", "same")]
+        )
+        second = notices.Component(
+            "beta", "2.0.0", "MIT", "b", {"bin/y"}, [("COPYING", "same")]
+        )
         text = notices.render([second, first], "Header")
         self.assertEqual(text.count("\nsame\n"), 1)
         self.assertIn("Used by: alpha 1.0.0, beta 2.0.0", text)
@@ -72,20 +88,25 @@ class GeneratorTest(unittest.TestCase):
             "version": "1.2.3",
             "source": "registry+https://github.com/rust-lang/crates.io-index",
         }
-        self.assertEqual(notices.crate_source(registry), "https://crates.io/crates/lib/1.2.3")
+        self.assertEqual(
+            notices.crate_source(registry), "https://crates.io/crates/lib/1.2.3"
+        )
         self.assertEqual(
             notices.source_download(registry),
             "https://static.crates.io/crates/lib/lib-1.2.3.crate",
         )
         commit = "4253de9faabb4e5c6d81d946a5e35a90f87347ee"
-        github = {"source": f"git+https://github.com/owner/lib.git?rev=4253de9#{commit}"}
+        github = {
+            "source": f"git+https://github.com/owner/lib.git?rev=4253de9#{commit}"
+        }
         self.assertEqual(
             notices.crate_source(github), f"https://github.com/owner/lib/tree/{commit}"
         )
         self.assertEqual(notices.source_download(github), notices.crate_source(github))
         other = {"source": f"git+https://example.invalid/lib?branch=main#{commit}"}
         self.assertEqual(
-            notices.crate_source(other), f"https://example.invalid/lib (commit {commit})"
+            notices.crate_source(other),
+            f"https://example.invalid/lib (commit {commit})",
         )
 
     def test_bundled_entries_can_name_a_version(self) -> None:
@@ -100,47 +121,86 @@ class GeneratorTest(unittest.TestCase):
                 {"crate": "port", "texts": ["texts/UPSTREAM"]},
             ]
             notices.add_bundled([old, new], entries, root)
-            self.assertEqual((old.note, new.note), ("Ports commit one.", "Ports commit two."))
+            self.assertEqual(
+                (old.note, new.note), ("Ports commit one.", "Ports commit two.")
+            )
             self.assertEqual(old.texts, [("UPSTREAM", "upstream terms")])
             self.assertEqual(new.texts, [("UPSTREAM", "upstream terms")])
-            with self.assertRaisesRegex(SystemExit, "port 3.0.0 matches no shipped crate"):
-                notices.add_bundled([old, new], [{"crate": "port", "version": "3.0.0"}], root)
+            with self.assertRaisesRegex(
+                SystemExit, "port 3.0.0 matches no shipped crate"
+            ):
+                notices.add_bundled(
+                    [old, new], [{"crate": "port", "version": "3.0.0"}], root
+                )
 
     def test_authors_are_named_when_no_text_states_a_copyright(self) -> None:
-        package = {"authors": ["Ada Example <ada@example.invalid>", "The lib developers"]}
-        self.assertEqual(notices.authors_of(package), ["Ada Example", "The lib developers"])
+        package = {
+            "authors": ["Ada Example <ada@example.invalid>", "The lib developers"]
+        }
+        self.assertEqual(
+            notices.authors_of(package), ["Ada Example", "The lib developers"]
+        )
         bare = notices.Component(
-            "bare", "1.0.0", "MIT", "a", texts=[("LICENSE-MIT", "Permission is hereby granted")],
+            "bare",
+            "1.0.0",
+            "MIT",
+            "a",
+            texts=[("LICENSE-MIT", "Permission is hereby granted")],
             authors=notices.authors_of(package),
         )
         held = notices.Component(
-            "held", "1.0.0", "MIT", "b", texts=[("LICENSE", "Copyright (c) 2020 Ada Example")],
+            "held",
+            "1.0.0",
+            "MIT",
+            "b",
+            texts=[("LICENSE", "Copyright (c) 2020 Ada Example")],
             authors=["Ada Example"],
         )
         template = notices.Component(
-            "template", "1.0.0", "Apache-2.0 OR GPL-2.0-only", "c",
+            "template",
+            "1.0.0",
+            "Apache-2.0 OR GPL-2.0-only",
+            "c",
             texts=[
-                ("LICENSE-APACHE", "   (c) You must retain, in the Source form of any Derivative Works\n"
-                 "   Copyright [yyyy] [name of copyright owner]"),
-                ("LICENSE-GPL", " Copyright (C) 1989, 1991 Free Software Foundation, Inc.,"),
+                (
+                    "LICENSE-APACHE",
+                    "   (c) You must retain, in the Source form of any Derivative Works\n"
+                    "   Copyright [yyyy] [name of copyright owner]",
+                ),
+                (
+                    "LICENSE-GPL",
+                    " Copyright (C) 1989, 1991 Free Software Foundation, Inc.,",
+                ),
             ],
             authors=["Bo"],
         )
         dated = notices.Component(
-            "dated", "1.0.0", "MIT", "d", texts=[("LICENSE", "(C) 2010 Ada Example")],
+            "dated",
+            "1.0.0",
+            "MIT",
+            "d",
+            texts=[("LICENSE", "(C) 2010 Ada Example")],
             authors=["Ada Example"],
         )
         bracketed = notices.Component(
-            "bracketed", "1.0.0", "MIT", "e",
+            "bracketed",
+            "1.0.0",
+            "MIT",
+            "e",
             texts=[("LICENSE", "MIT License\n\nCopyright (c) [2021] [Ada Example]")],
             authors=["Ada Example"],
         )
         mit_template = notices.Component(
-            "mit_template", "1.0.0", "MIT", "f",
+            "mit_template",
+            "1.0.0",
+            "MIT",
+            "f",
             texts=[("MIT.txt", "Copyright <YEAR> <COPYRIGHT HOLDER>")],
             authors=["Bo"],
         )
-        notices.note_missing_copyright([bare, held, template, dated, bracketed, mit_template])
+        notices.note_missing_copyright(
+            [bare, held, template, dated, bracketed, mit_template]
+        )
         self.assertEqual(
             bare.note,
             "Its own license texts name no copyright holder; its authors are Ada Example, "
@@ -174,7 +234,9 @@ class GeneratorTest(unittest.TestCase):
         rustc = shutil.which("rustc")
         if cargo is None or rustc is None:
             self.skipTest("cargo and rustc are required")
-        host = re.search(r"^host: (\S+)$", subprocess.check_output([rustc, "-vV"], text=True), re.M)
+        host = re.search(
+            r"^host: (\S+)$", subprocess.check_output([rustc, "-vV"], text=True), re.M
+        )
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             write(
@@ -189,7 +251,11 @@ class GeneratorTest(unittest.TestCase):
                 '[build-dependencies]\nbuildonly = { path = "../../buildonly" }\n',
             )
             write(root / "ws/app/src/main.rs", "fn main() {}\n")
-            for name, spdx_id in (("linked", "MIT"), ("buildonly", "Apache-2.0"), ("ported", "MIT")):
+            for name, spdx_id in (
+                ("linked", "MIT"),
+                ("buildonly", "Apache-2.0"),
+                ("ported", "MIT"),
+            ):
                 write(
                     root / name / "Cargo.toml",
                     f'[package]\nname = "{name}"\nversion = "1.2.3"\nedition = "2021"\n'
@@ -233,10 +299,15 @@ class GeneratorTest(unittest.TestCase):
         rustc = shutil.which("rustc")
         if cargo is None or rustc is None:
             self.skipTest("cargo and rustc are required")
-        host = re.search(r"^host: (\S+)$", subprocess.check_output([rustc, "-vV"], text=True), re.M)
+        host = re.search(
+            r"^host: (\S+)$", subprocess.check_output([rustc, "-vV"], text=True), re.M
+        )
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            write(root / "ws/Cargo.toml", '[workspace]\nmembers = ["app"]\nresolver = "2"\n')
+            write(
+                root / "ws/Cargo.toml",
+                '[workspace]\nmembers = ["app"]\nresolver = "2"\n',
+            )
             write(
                 root / "ws/app/Cargo.toml",
                 '[package]\nname = "app"\nversion = "0.1.0"\nedition = "2021"\n'
@@ -273,14 +344,16 @@ class GeneratorTest(unittest.TestCase):
                 notices.generate(root / "components.toml", root, {})
             write(
                 root / "components.toml",
-                graph + '[[crate_texts]]\ncrate = "bare"\nversion = "1.0.0"\nfiles = []\n'
+                graph
+                + '[[crate_texts]]\ncrate = "bare"\nversion = "1.0.0"\nfiles = []\n'
                 'checked = "https://example.invalid/bare/tree/abc"\n'
                 '[[crate_texts]]\ncrate = "anon"\nversion = "2.0.0"\nfiles = []\n'
                 'checked = "https://example.invalid/anon/tree/def"\n',
             )
             text = notices.generate(root / "components.toml", root, {})
         self.assertIn(
-            "its source repository has none at https://example.invalid/bare/tree/abc.", text
+            "its source repository has none at https://example.invalid/bare/tree/abc.",
+            text,
         )
         self.assertIn("its copyright holders are its authors: Ada Example.", text)
         self.assertNotIn("ada@example.invalid", text)
@@ -296,10 +369,15 @@ class GeneratorTest(unittest.TestCase):
         rustc = shutil.which("rustc")
         if cargo is None or rustc is None:
             self.skipTest("cargo and rustc are required")
-        host = re.search(r"^host: (\S+)$", subprocess.check_output([rustc, "-vV"], text=True), re.M)
+        host = re.search(
+            r"^host: (\S+)$", subprocess.check_output([rustc, "-vV"], text=True), re.M
+        )
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            write(root / "ws/Cargo.toml", '[workspace]\nmembers = ["one", "two"]\nresolver = "2"\n')
+            write(
+                root / "ws/Cargo.toml",
+                '[workspace]\nmembers = ["one", "two"]\nresolver = "2"\n',
+            )
             # Only "one" enables the feature of "shared" that links "extra",
             # but one build compiles "shared" once, with the feature, for both.
             for name, features in (("one", ', features = ["more"]'), ("two", "")):
@@ -313,7 +391,7 @@ class GeneratorTest(unittest.TestCase):
                 root / "shared/Cargo.toml",
                 '[package]\nname = "shared"\nversion = "1.0.0"\nedition = "2021"\n'
                 'license = "MIT"\n[dependencies]\nextra = { path = "../extra", optional = true }\n'
-                "[features]\nmore = [\"dep:extra\"]\n",
+                '[features]\nmore = ["dep:extra"]\n',
             )
             write(
                 root / "extra/Cargo.toml",
@@ -337,7 +415,9 @@ class GeneratorTest(unittest.TestCase):
             )
             text = notices.generate(root / "components.toml", root, {})
         self.assertIn("extra 2.0.0\n  License: MIT\n", text)
-        self.assertIn("  Included in: bin/one, bin/two\n", text.split("extra 2.0.0\n", 1)[1])
+        self.assertIn(
+            "  Included in: bin/one, bin/two\n", text.split("extra 2.0.0\n", 1)[1]
+        )
 
 
 class CheckedInNoticesTest(unittest.TestCase):

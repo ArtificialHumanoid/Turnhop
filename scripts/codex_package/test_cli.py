@@ -27,7 +27,9 @@ class PackageVersionTest(unittest.TestCase):
         ):
             with (
                 self.subTest(upstream=upstream),
-                patch("codex_package.cli.read_workspace_version", return_value=upstream),
+                patch(
+                    "codex_package.cli.read_workspace_version", return_value=upstream
+                ),
                 patch.object(sys, "argv", ["build", "--variant", "turnhop"]),
             ):
                 self.assertEqual(parse_args().package_version, expected)
@@ -104,7 +106,12 @@ class TurnhopInputsTest(unittest.TestCase):
             gnu = ("--target", "x86_64-unknown-linux-gnu")
             for argv, message in (
                 (
-                    ("--target", "x86_64-unknown-linux-musl", "--bwrap-bin", str(helper)),
+                    (
+                        "--target",
+                        "x86_64-unknown-linux-musl",
+                        "--bwrap-bin",
+                        str(helper),
+                    ),
                     "Turnhop packages are built for x86_64-unknown-linux-gnu only",
                 ),
                 (
@@ -123,7 +130,9 @@ class TurnhopInputsTest(unittest.TestCase):
                     "codex_package.cli.default_target",
                     return_value="x86_64-unknown-linux-musl",
                 ),
-                self.assertRaisesRegex(RuntimeError, "Pass --target x86_64-unknown-linux-gnu"),
+                self.assertRaisesRegex(
+                    RuntimeError, "Pass --target x86_64-unknown-linux-gnu"
+                ),
             ):
                 self.assemble("--variant", "turnhop", "--bwrap-bin", str(helper))
             with self.assertRaises(BuildStarted):

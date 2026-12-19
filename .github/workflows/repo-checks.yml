@@ -6,7 +6,10 @@ on:
 
 jobs:
   build-test:
-    runs-on: ubuntu-latest
+    # ubuntu-latest is now Ubuntu 26.04. Its /bin/sleep is a multi-call
+    # coreutils program, which scripts/install/test_install_sh.py cannot copy
+    # under another name as a long-running helper.
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
       NODE_OPTIONS: --max-old-space-size=4096
@@ -83,6 +86,40 @@ jobs:
 
       - name: Prettier (run `pnpm run format:fix` to fix)
         run: pnpm run format
+
+      - name: Check for a clean worktree
+        if: always() && !cancelled()
+        uses: ./.github/actions/check-clean-worktree
+
+  # The npm launcher's tests run in their own job, so that a failure in the
+  # build-test job cannot skip them.
+  npm-launcher:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
+        with:
+          node-version-file: .nvmrc
+
+      - name: Test Turnhop npm launcher
+        run: node --test scripts/codex_package/turnhop_npm/tests/launcher.test.mjs
+
+      # The package supports Node.js 18 and newer.
+      - name: Setup Node.js 18
+        if: always() && !cancelled()
+        uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
+        with:
+          node-version: "18"
+
+      - name: Test Turnhop npm launcher on Node.js 18
+        if: always() && !cancelled()
+        run: node --test scripts/codex_package/turnhop_npm/tests/launcher.test.mjs
 
       - name: Check for a clean worktree
         if: always() && !cancelled()

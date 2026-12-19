@@ -51,9 +51,11 @@ def build_source_binaries(
         if "CODEX_SKIP_BWRAP_BUILD" in os.environ:
             raise RuntimeError("Unset CODEX_SKIP_BWRAP_BUILD to build Turnhop")
         custom_source = os.environ.get("CODEX_BWRAP_SOURCE_DIR")
-        if custom_source is not None and (
-            CODEX_RS_ROOT / custom_source
-        ).resolve() != (CODEX_RS_ROOT / "vendor/bubblewrap").resolve():
+        if (
+            custom_source is not None
+            and (CODEX_RS_ROOT / custom_source).resolve()
+            != (CODEX_RS_ROOT / "vendor/bubblewrap").resolve()
+        ):
             raise RuntimeError("CODEX_BWRAP_SOURCE_DIR must match the packaged sources")
 
         # Finalize the helper before either consumer compiles its digest.

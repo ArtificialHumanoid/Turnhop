@@ -6,7 +6,7 @@ Turnhop is an independent terminal client based on [OpenAI Codex 0.178.0](https:
 It runs as `turnhop` alongside your existing `codex` command.
 OpenAI does not publish or support Turnhop.
 
-[Download the Linux x64 preview](https://github.com/ArtificialHumanoid/Turnhop/releases/tag/v0.178.0-turnhop.0) · [Read the guide](docs/turnhop.md)
+[Download the Linux x64 preview](https://github.com/ArtificialHumanoid/Turnhop/releases/tag/v0.178.0-turnhop.0) &middot; [Read the guide](docs/turnhop.md)
 
 ## Try it in one terminal
 
@@ -22,14 +22,14 @@ while a reply runs `/new` offers only the current worktree.
 
 ## How Turnhop compares with Codex
 
-| In the terminal | Codex 0.178.0 | Turnhop 0.178.0-turnhop.0 |
-| --- | --- | --- |
-| Open the picker while a reply is pending or streaming | Enter `/agents`, then [press `o`](https://github.com/openai/codex/blob/rust-v0.178.0/codex-rs/tui/src/app/agents_overview_tests.rs#L3278-L3291). | Enter `/resume` directly. |
-| Switch by name or ID while a reply is pending or streaming | [`/resume` is blocked](https://github.com/openai/codex/blob/rust-v0.178.0/codex-rs/tui/src/chatwidget/slash_dispatch.rs#L230-L251). | Enter `/resume <id-or-name>`. |
-| Open the picker from a side conversation | [`/resume` is unavailable](https://github.com/openai/codex/blob/rust-v0.178.0/codex-rs/tui/src/slash_command.rs#L210-L231). Enter `/agents`, then press `o`. | Enter `/resume` from the side conversation. |
-| Start a chat after sending a prompt | `/new` works while the prompt is pending, then [becomes unavailable](https://github.com/openai/codex/blob/rust-v0.178.0/codex-rs/tui/src/slash_command.rs#L270-L294) while the reply streams. | `/new` works in both cases in the current worktree. |
+| In the terminal                                            | Codex 0.178.0                                                                                                                                                                                 | Turnhop 0.178.0-turnhop.0                           |
+| ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| Open the picker while a reply is pending or streaming      | Enter `/agents`, then [press `o`](https://github.com/openai/codex/blob/rust-v0.178.0/codex-rs/tui/src/app/agents_overview_tests.rs#L3278-L3291).                                              | Enter `/resume` directly.                           |
+| Switch by name or ID while a reply is pending or streaming | [`/resume` is blocked](https://github.com/openai/codex/blob/rust-v0.178.0/codex-rs/tui/src/chatwidget/slash_dispatch.rs#L230-L251).                                                           | Enter `/resume <id-or-name>`.                       |
+| Open the picker from a side conversation                   | [`/resume` is unavailable](https://github.com/openai/codex/blob/rust-v0.178.0/codex-rs/tui/src/slash_command.rs#L210-L231). Enter `/agents`, then press `o`.                                  | Enter `/resume` from the side conversation.         |
+| Start a chat after sending a prompt                        | `/new` works while the prompt is pending, then [becomes unavailable](https://github.com/openai/codex/blob/rust-v0.178.0/codex-rs/tui/src/slash_command.rs#L270-L294) while the reply streams. | `/new` works in both cases in the current worktree. |
 
-Turnhop’s `/resume` addresses the request in
+Turnhop's `/resume` addresses the request in
 [Codex #34279](https://github.com/openai/codex/issues/34279) to switch chats
 without canceling work. It keeps the existing picker.
 [Codex #6500](https://github.com/openai/codex/issues/6500) describes the

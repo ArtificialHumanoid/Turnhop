@@ -79,7 +79,12 @@ class Component:
 
 
 def read_text(path: Path) -> str:
-    return path.read_bytes().decode("utf-8", errors="replace").replace("\r\n", "\n").strip("\n")
+    return (
+        path.read_bytes()
+        .decode("utf-8", errors="replace")
+        .replace("\r\n", "\n")
+        .strip("\n")
+    )
 
 
 def license_files(directory: Path, declared: str | None) -> list[Path]:
@@ -111,7 +116,10 @@ def text_label(path: Path, directory: Path) -> str:
 
 def authors_of(package: dict) -> list[str]:
     """Cargo authors without their e-mail addresses."""
-    names = (re.sub(r"\s*<[^>]*>", "", author).strip() for author in package.get("authors") or [])
+    names = (
+        re.sub(r"\s*<[^>]*>", "", author).strip()
+        for author in package.get("authors") or []
+    )
     return [name for name in names if name]
 
 
@@ -194,18 +202,27 @@ def cargo_components(
     )
     # Turnhop's own workspace is covered by its license. Another project's
     # workspace (ripgrep's) is third-party code like its dependencies.
-    members = set() if config.get("members_source") else set(metadata["workspace_members"])
+    members = (
+        set() if config.get("members_source") else set(metadata["workspace_members"])
+    )
     by_key = {}
     for package in metadata["packages"]:
         if package["id"] in members:
             continue
         if package["id"] in metadata["workspace_members"]:
-            package = {**package, "source": None, "repository": config["members_source"]}
+            package = {
+                **package,
+                "source": None,
+                "repository": config["members_source"],
+            }
         by_key.setdefault((package["name"], package["version"]), package)
     shipped: dict[tuple[str, str], set[str]] = {}
     binaries = config["binaries"]
     by_root = tree_packages(
-        workspace, config["target"], [b["package"] for b in binaries], config.get("features", [])
+        workspace,
+        config["target"],
+        [b["package"] for b in binaries],
+        config.get("features", []),
     )
     for binary in binaries:
         if binary["package"] not in by_root:
@@ -233,9 +250,13 @@ def cargo_components(
         if override is not None:
             used_overrides.add(key)
             if component.texts:
-                raise SystemExit(f"{key[0]} {key[1]} ships license files; remove its crate_texts entry")
+                raise SystemExit(
+                    f"{key[0]} {key[1]} ships license files; remove its crate_texts entry"
+                )
             if override["files"]:
-                component.texts = [(Path(f).name, read_text(root / f)) for f in override["files"]]
+                component.texts = [
+                    (Path(f).name, read_text(root / f)) for f in override["files"]
+                ]
                 component.add_note(
                     "The crate's package omits its license file. The text below is from its "
                     f"source repository: {override['origin']}."
@@ -243,7 +264,8 @@ def cargo_components(
             else:
                 component.texts = spdx_texts(component.license, spdx)
                 holders = (
-                    "its copyright holders are its authors: " + ", ".join(component.authors)
+                    "its copyright holders are its authors: "
+                    + ", ".join(component.authors)
                     if component.authors
                     else "its package names no authors"
                 )
@@ -293,7 +315,9 @@ def spdx_texts(expression: str, directory: Path) -> list[tuple[str, str]]:
             continue
         path = directory / f"{identifier}.txt"
         if not path.is_file():
-            raise SystemExit(f"no standard license text for {identifier} in {directory}")
+            raise SystemExit(
+                f"no standard license text for {identifier} in {directory}"
+            )
         texts.append((f"{identifier} (SPDX standard text)", read_text(path)))
     return texts
 
@@ -308,7 +332,10 @@ def vendored_text(root: Path, relative: str, spdx: Path | None) -> tuple[str, st
 
 
 def add_bundled(
-    components: list[Component], bundled: list[dict], root: Path, spdx: Path | None = None
+    components: list[Component],
+    bundled: list[dict],
+    root: Path,
+    spdx: Path | None = None,
 ) -> None:
     """Add the license files of code that a crate bundles: ``files`` inside the
     crate's source, ``texts`` vendored in this repository. An entry with a
@@ -329,7 +356,9 @@ def add_bundled(
             for relative in entry.get("files", []):
                 path = cargo_source_dir(component) / relative
                 if not path.is_file():
-                    raise SystemExit(f"{component.name} {component.version} lacks {relative}")
+                    raise SystemExit(
+                        f"{component.name} {component.version} lacks {relative}"
+                    )
                 component.texts.append((f"{relative}", read_text(path)))
             for relative in entry.get("texts", []):
                 component.texts.append(vendored_text(root, relative, spdx))
@@ -399,7 +428,9 @@ def render(components: list[Component], header: str) -> str:
         users = sorted(set(groups[digest]), key=lambda item: (item[0].lower(), item[1]))
         out.append("-" * WIDTH)
         out.append(f"[{digest}] {text_of[digest][0]}")
-        out.append("Used by: " + ", ".join(f"{name} {version}" for name, version in users))
+        out.append(
+            "Used by: " + ", ".join(f"{name} {version}" for name, version in users)
+        )
         out.append("-" * WIDTH)
         out.append(text_of[digest][1])
         out.append("")
@@ -416,14 +447,21 @@ def generate(config_path: Path, root: Path, workspaces: dict[str, Path]) -> str:
     overrides = {(e["crate"], e["version"]): e for e in config.get("crate_texts", [])}
     used: set[tuple[str, str]] = set()
     unreviewed: list[str] = []
-    inputs = [f"{config_path.resolve().relative_to(root.resolve()).as_posix()} {sha256_file(config_path)}"]
+    inputs = [
+        f"{config_path.resolve().relative_to(root.resolve()).as_posix()} {sha256_file(config_path)}"
+    ]
     components: list[Component] = []
     for graph in config["cargo"]:
         workspace = workspaces.get(graph["workspace"]) or root / graph["workspace"]
         lockfile = workspace / "Cargo.lock"
-        label = graph.get("label") or lockfile.resolve().relative_to(root.resolve()).as_posix()
+        label = (
+            graph.get("label")
+            or lockfile.resolve().relative_to(root.resolve()).as_posix()
+        )
         inputs.append(f"{label} {sha256_file(lockfile)}")
-        components += cargo_components(graph, workspace, spdx, root, overrides, used, unreviewed)
+        components += cargo_components(
+            graph, workspace, spdx, root, overrides, used, unreviewed
+        )
     if unreviewed:
         raise SystemExit(
             "crates without a license file need a crate_texts entry: "
@@ -449,8 +487,10 @@ def generate(config_path: Path, root: Path, workspaces: dict[str, Path]) -> str:
             by_version[(listed.name.lower(), listed.version)] = listed
         else:
             existing.shipped |= listed.shipped
-    header = config["header"].strip() + "\n\nGenerated from (SHA-256):\n" + "\n".join(
-        f"  {line}" for line in dict.fromkeys(inputs)
+    header = (
+        config["header"].strip()
+        + "\n\nGenerated from (SHA-256):\n"
+        + "\n".join(f"  {line}" for line in dict.fromkeys(inputs))
     )
     return render(components, header)
 

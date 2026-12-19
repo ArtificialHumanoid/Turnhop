@@ -110,6 +110,142 @@ with a modified copy in a temporary directory.
 TURNHOP_TEST_PACKAGE=/path/to/extracted python3 -m unittest scripts/codex_package/smoke_tests/test_turnhop_bwrap.py
 ```
 
+### npm launcher
+
+The npm registry refuses packages as large as the native Turnhop package. The
+`turnhop` npm package therefore holds only the Node.js launcher in
+[`turnhop_npm/`](turnhop_npm), its README rendered from
+`turnhop_npm/README.template.md`, `LICENSE`, `NOTICE` and a `package.json`.
+The `turnhop` field in `package.json` pins one release archive by URL, size,
+unpacked size and SHA-256. On first use the launcher streams that archive into
+the user's cache, hashing it while it extracts, and keeps the result only if
+the digest matches and the client starts. The package has no dependencies and
+no install scripts.
+
+Build the package from the release archive exactly as the GitHub release
+serves it. Download the archive, check it with its `.sha256` file, then run:
+
+```sh
+python3 scripts/build_turnhop_npm_package.py \
+  --archive dist/turnhop-0.178.0-turnhop.0-x86_64-unknown-linux-gnu.tar.gz \
+  --output dist/npm
+```
+
+The builder reads the archive once and refuses it unless the launcher would
+install it: no more than 10,000 regular files and directories with safe
+paths, a `codex-package.json` for the same version and target, and an
+executable `bin/turnhop`. It derives the pins from the archive's bytes, writes
+`turnhop-<version>.tgz` and a `.sha256` file, and prints the tarball's
+`shasum` and `integrity`. The package version is `<release>.npm.<N>`, where
+`N` comes from `--npm-revision` (default 1). That sorts after the release's
+own version, which the GitHub release uses for the native package, and before
+the next Turnhop build. Increase `N` for launcher changes to the same
+release. The builder refuses release versions with build metadata, which npm
+drops.
+
+The tarball is byte-reproducible: sorted regular files under `package/` with
+fixed modes, owners and times, compressed without a file name or time. The
+gzip bytes depend on the zlib build, which the builder prints.
+
+Run the launcher and builder tests from the repository root:
+
+```sh
+node --test scripts/codex_package/turnhop_npm/tests/launcher.test.mjs
+CODEX_REPO_ROOT="$PWD" python3 -m unittest discover -s scripts/codex_package -p 'test_turnhop_npm.py'
+```
+
+The launcher supports Node.js 18 and newer; run its tests with the oldest
+supported version too. From Node.js 22.15, the launcher replaces itself with
+the client through `process.execve`, and the tests cover both that path and
+the child-process fallback. Add
+`--import ./scripts/codex_package/turnhop_npm/tests/no-execve.mjs` before
+`--test` to run every test with the fallback.
+
+Before publishing, install the tarball in an empty prefix and run it with the
+real archive. Use a new `CODEX_HOME` outside `/tmp` and a new cache directory:
+
+```sh
+archive="$PWD/dist/turnhop-0.178.0-turnhop.0-x86_64-unknown-linux-gnu.tar.gz"
+prefix="$(mktemp -d)"
+npm install --global --prefix "$prefix" --offline --ignore-scripts \
+  ./dist/npm/turnhop-0.178.0-turnhop.0.npm.1.tgz
+codex_home="$(mktemp -d "$HOME/turnhop-check.XXXXXX")"
+cache="$(mktemp -d)"
+TURNHOP_ARCHIVE="$archive" \
+  CODEX_HOME="$codex_home" XDG_CACHE_HOME="$cache" "$prefix/bin/turnhop" --version
+CODEX_HOME="$codex_home" XDG_CACHE_HOME="$cache" "$prefix/bin/turnhop" update
+```
+
+The `--version` run should install the release and print its version, and
+`update` should print the manual update instructions. Compare the installed
+files with the archive. The first `diff` should report only the launcher's
+`.turnhop-npm.json`, and the second, which compares modes, nothing:
+
+```bash
+installed="$(echo "$cache"/turnhop/0.178.0-turnhop.0-*)"
+expected="$(mktemp -d)"
+(umask 022 && tar -xzf "$archive" -C "$expected")
+diff -r "$expected" "$installed"
+diff <(cd "$expected" && find . -mindepth 1 -printf '%m %p\n' | sort) \
+  <(cd "$installed" && find . -mindepth 1 ! -name .turnhop-npm.json -printf '%m %p\n' | sort)
+```
+
+Repeat the `--version` run with another new cache directory and without
+`TURNHOP_ARCHIVE` to check that the pinned URL serves the archive. Then
+check an upgrade and a rollback with a throwaway build of the next revision.
+Both revisions pin the same archive, so neither `--version` run below should
+download or install anything:
+
+```sh
+next="$(mktemp -d)"
+python3 scripts/build_turnhop_npm_package.py --archive "$archive" \
+  --output "$next" --npm-revision 2
+npm install --global --prefix "$prefix" --offline --ignore-scripts \
+  "$next/turnhop-0.178.0-turnhop.0.npm.2.tgz"
+CODEX_HOME="$codex_home" XDG_CACHE_HOME="$cache" "$prefix/bin/turnhop" --version
+npm install --global --prefix "$prefix" --offline --ignore-scripts \
+  ./dist/npm/turnhop-0.178.0-turnhop.0.npm.1.tgz
+CODEX_HOME="$codex_home" XDG_CACHE_HOME="$cache" "$prefix/bin/turnhop" --version
+```
+
+Finally, remove the package as its README describes. The prefix's `bin`
+directory should then be empty:
+
+```sh
+npm uninstall --global --prefix "$prefix" turnhop
+rm -rf "$cache/turnhop"
+```
+
+Delete the temporary directories afterwards. Record the commit that the
+tarball was built from, with the SHA-256, `shasum` and `integrity` that the
+builder printed, so that the published version can be checked as described
+below.
+
+Only the package owner publishes, from an interactive terminal, because npm
+asks for two-factor authentication on each publish. Publish after this
+directory is on `Dev`, where the package's repository link points. The
+registry shows the publishing account's email address in the package
+metadata.
+
+```sh
+npm login
+npm publish ./dist/npm/turnhop-0.178.0-turnhop.0.npm.1.tgz --tag latest
+npm logout
+```
+
+Publish the builder's tarball, not `npm pack` output. Every Turnhop version
+is a SemVer prerelease, which npm 11 and later refuse to publish without
+`--tag`; always pass `--tag latest`. A version can never be published again,
+even after it is unpublished. Do not use `npm stage publish` for a new
+package: it publishes a permanent `0.0.0-stage` placeholder.
+
+To verify a published version, rebuild it from the same commit and archive
+and compare the builder's `shasum` and `integrity` with the registry's:
+
+```sh
+npm view turnhop@0.178.0-turnhop.0.npm.1 dist.shasum dist.integrity
+```
+
 ## Source-built artifacts
 
 The builder groups missing binaries in one `cargo build` command per package.

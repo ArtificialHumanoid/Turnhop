@@ -192,7 +192,9 @@ def validate_package_dir(
                 raise RuntimeError("Missing or inconsistent Turnhop package.json")
         stock = Path("bin") / PACKAGE_VARIANTS["codex"].entrypoint_name(spec)
         if (package_dir / stock).exists() or (package_dir / stock).is_symlink():
-            raise RuntimeError(f"Unexpected stock executable in Turnhop package: {stock}")
+            raise RuntimeError(
+                f"Unexpected stock executable in Turnhop package: {stock}"
+            )
 
     if spec.is_linux:
         required_files.append(Path("codex-resources") / "bwrap")
